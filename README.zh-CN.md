@@ -18,6 +18,15 @@ go -C tools/devtool run . package-windows --binary target/release/git.exe `
 
 [English](README.md) · [Git 指南](docs/GIT-GUIDE.md) · [HTML 手册](docs/site/index.html) · [为什么选 git-next](docs/WHY-GIT-NEXT.md) · [文档站](https://neko233-com.github.io/git-next/)
 
+## 一键下载安装
+
+```powershell
+irm https://raw.githubusercontent.com/neko233-com/git-next/main/install.ps1 | iex   # Windows，自动提权做全局安装
+curl -fsSL https://raw.githubusercontent.com/neko233-com/git-next/main/install.sh | sh   # Linux/macOS
+```
+
+两个脚本都先经 GitHub API 解析最新版本，失败时回退到 release 重定向，最后才用固定 tag；对每个镜像（`direct`、`gh-proxy.com`、`ghfast.top`、`mirror.ghproxy.com`）做分段 GET 测速，取最快者下载，再与已发布的 `SHA256SUMS` 比对 SHA-256，通过后才安装。`-Uninstall` / `--uninstall` 通过注册表枚举 `git-next` 产品，跨版本有效。用 `-Version vX.Y.Z` / `--version vX.Y.Z` 指定版本，`-SkipInstall` 只下载不安装。
+
 ## 工具链与门禁
 
 Go 1.27.3 是客户端、验收器、构建、打包、文档、夹具、基准与发布工具（含 `git-p4` helper）的唯一实现语言。`Taskfile.yml` 是本地入口；`task verify` 聚合格式、vet、CGO=0/no-cgo 守卫、随机顺序测试、语言与契约检查、构建与 L0 验收。

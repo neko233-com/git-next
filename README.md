@@ -18,6 +18,20 @@ go -C tools/devtool run . package-windows --binary target/release/git.exe `
 
 [简体中文](README.zh-CN.md) · [Git guide](docs/GIT-GUIDE.md) · [Manual](docs/site/index.html) · [Why git-next](docs/WHY-GIT-NEXT.md) · [Documentation site](https://neko233-com.github.io/git-next/)
 
+## One-click install
+
+```powershell
+irm https://raw.githubusercontent.com/neko233-com/git-next/main/install.ps1 | iex   # Windows, elevates for per-machine install
+curl -fsSL https://raw.githubusercontent.com/neko233-com/git-next/main/install.sh | sh   # Linux/macOS
+```
+
+Both scripts resolve the latest release through the GitHub API, fall back to the release redirect and
+then to a pinned tag, benchmark every mirror (`direct`, `gh-proxy.com`, `ghfast.top`,
+`mirror.ghproxy.com`) with a ranged GET, download from the fastest one, compare the SHA-256 against the
+published `SHA256SUMS`, and only then install. `-Uninstall` / `--uninstall` enumerates the registered
+`git-next` product, so it keeps working across versions. Pin a release with `-Version vX.Y.Z` /
+`--version vX.Y.Z`; skip the install step with `-SkipInstall`.
+
 ## Tooling and gates
 
 Go 1.27.3 owns the client, acceptance runner, build, packaging, documentation, fixtures, benchmarks and release tooling, including the `git-p4` helper. `Taskfile.yml` is the local entry point; `task verify` aggregates formatting, vet, CGO=0/no-cgo guards, shuffled tests, locale and contract checks, the build and L0 acceptance.
