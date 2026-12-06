@@ -26,6 +26,24 @@ automatic index/grep threads. The five-setting serial control below completed al
 the internal cause or a throughput comparison. See the
 [bounded read-safety evidence](benchmarks/windows-read-safety-20261023.json).
 
+## What the behavioural check can prove on which binary
+
+`check-runtime-defaults` proves behaviour against a real git binary (the `git` on
+PATH, or `--git`), and it only claims what that binary actually implements. The
+lean pure-Go client ships a single `git.exe` with no manifest-bound bundled
+helpers, so the six resource defaults that govern helper processes
+(`maintenance.auto`, `pack.threads`, `pack.windowMemory`, `pack.deltaCacheSize`,
+`core.deltaBaseCacheLimit`, `lfs.concurrenttransfers`) cannot be behaviour-proven
+against it: those probes need `git maintenance`/`pack-objects`/`verify-pack`/
+`gc`/`fsck` and an owned `git-lfs` bound by `git-next-distribution.json` SHA256.
+Every such case is recorded as an explicit `skip` with the reason in the check
+detail - a skip is never silently passed and never counts as proven. The full
+manifest-bound proof runs on demand via `GIT_NEXT_DEFAULTS_NATIVE_GIT` against an
+owned native runtime; a third-party git without an owned manifest gets the five
+provable checks plus an explicit `lfs.concurrenttransfers` skip (PATH helper
+provenance is refused). The single-source agreement half (fragment, migration
+literal, payload render, evidence) is enforced for every shape.
+
 ## Adding or changing a default
 
 1. Add the key to `packaging/runtime-defaults/gitconfig`, nowhere else. The payload

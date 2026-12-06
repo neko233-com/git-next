@@ -28,7 +28,7 @@ go -C tools/devtool run . check-locales             # 接口语言
 ## 运行时默认值（openspec/specs/runtime-defaults）
 
 - 默认值唯一来源 `packaging/runtime-defaults/gitconfig`；载荷配置、迁移覆盖（`Takeover.Core.psm1` 字面量逐字比对）、证据复用校验（`native-msi-evidence`）必须渲染或逐字比对，持有副本非法。
-- 每项默认值在 `docs/DEFAULTS.md` 写明理由与实测代价，由 `check-runtime-defaults` 在真实二进制上证明行为改变。改动后 `install-runtime-defaults` 让本机生效。
+- 每项默认值在 `docs/DEFAULTS.md` 写明理由与实测代价，由 `check-runtime-defaults` 在真实二进制上证明行为改变。行为取证按二进制能力切分：被测二进制未实现的行为面（如精简 CLI 无 manifest 绑定 bundled helper）记为显式 `skip` 并写明原因，禁止静默跳过或假通过。改动后 `install-runtime-defaults` 让本机生效。
 - 长路径默认开启（规范化之后追加 `\\?\`、`core.longpaths=true`）；机器策略 `LongPathsEnabled` 只报告不代设。
 
 ## 产品行为

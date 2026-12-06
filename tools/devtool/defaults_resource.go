@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -119,6 +120,11 @@ type resourceLFS struct {
 	path, bin, helperDir, sha256 string
 }
 
+// errNoOwnedDistribution marks a probed git with no owned manifest nearby (lean
+// Go CLI or third-party git). The LFS resource check is then recorded as an
+// explicit skip instead of silently passing or hard-failing the whole probe.
+var errNoOwnedDistribution = errors.New("no owned git-next distribution manifest")
+
 func ownedResourceLFS(git string) (resourceLFS, error) {
 	resolved, e := filepath.EvalSymlinks(git)
 	if e != nil {
@@ -187,7 +193,26 @@ func ownedResourceLFS(git string) (resourceLFS, error) {
 		}
 		root = next
 	}
-	return resourceLFS{}, fmt.Errorf("resource probe requires an exact manifest-bound bundled LFS helper; PATH fallback is refused")
+	return resourceLFS{}, fmt.Errorf("resource probe requires an exact manifest-bound bundled LFS helper; PATH fallback is refused: %w", errNoOwnedDistribution)
+}
+
+// leanGoCLI reports whether the probed binary is the lean pure-Go git-next
+// client (version --json self-identifies implementation=go / engine go-git).
+func leanGoCLI(git string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	r, e := runProcess(ctx, "", cleanEnvironment(os.TempDir()), nil, git, "version", "--json")
+	if e != nil || r.code != 0 {
+		return false
+	}
+	var v struct {
+		Implementation string `json:"implementation"`
+		Engine         string `json:"engine"`
+	}
+	if json.Unmarshal(r.stdout, &v) != nil {
+		return false
+	}
+	return strings.EqualFold(v.Implementation, "go") || strings.Contains(v.Engine, "go-git")
 }
 
 func defaultResourceBehavior(git string, d defaults) ([]check, error) {
@@ -203,8 +228,22 @@ func defaultResourceBehavior(git string, d defaults) ([]check, error) {
 	if e != nil {
 		return nil, e
 	}
+	if leanGoCLI(git) {
+		// The lean pure-Go CLI ships no bundled-helper command surface (no git
+		// maintenance/pack-objects/verify-pack/gc/fsck and no manifest-bound
+		// git-lfs), so the six resource defaults it does not govern cannot be
+		// behavior-proven against it. Record every one as an explicit skip -
+		// never a silent pass - and keep the single-source agreement checks.
+		reason := "explicit skip: lean Go CLI implements no bundled-helper surface (no maintenance/pack-objects/verify-pack/gc/fsck, no manifest-bound git-lfs); proof runs on a manifest-bound native runtime (GIT_NEXT_DEFAULTS_NATIVE_GIT)"
+		var checks []check
+		for _, key := range []string{"maintenance.auto", "pack.threads", "pack.windowMemory", "pack.deltaCacheSize", "core.deltaBaseCacheLimit", "lfs.concurrenttransfers"} {
+			checks = append(checks, check{Name: key, OK: true, Skipped: true, Detail: reason})
+		}
+		return checks, nil
+	}
 	helper, e := ownedResourceLFS(git)
-	if e != nil {
+	helperBound := e == nil
+	if e != nil && !errors.Is(e, errNoOwnedDistribution) {
 		return nil, e
 	}
 	root, e := os.MkdirTemp("", "gn-resource-defaults-")
@@ -291,7 +330,7 @@ func defaultResourceBehavior(git string, d defaults) ([]check, error) {
 	if _, e = run(repo, nil, "commit-graph", "verify"); e != nil {
 		return nil, e
 	}
-	checks := []check{{"maintenance.auto", commitOff == 0 && fetchOff == 0 && commitOn > 0 && fetchOn > 0, fmt.Sprintf("Trace2 maintenance children commit/fetch default=%d/%d explicit-true=%d/%d; manual commit-graph maintenance verified", commitOff, fetchOff, commitOn, fetchOn)}}
+	checks := []check{{Name: "maintenance.auto", OK: commitOff == 0 && fetchOff == 0 && commitOn > 0 && fetchOn > 0, Detail: fmt.Sprintf("Trace2 maintenance children commit/fetch default=%d/%d explicit-true=%d/%d; manual commit-graph maintenance verified", commitOff, fetchOff, commitOn, fetchOn)}}
 	for i := range 96 {
 		data := strings.Repeat("shared Unity/UE resource fixture line\n", 128) + strconv.Itoa(i) + "\n"
 		if e = write(filepath.Join(repo, fmt.Sprintf("asset-%03d.txt", i)), []byte(data), 0600); e != nil {
@@ -343,7 +382,7 @@ func defaultResourceBehavior(git string, d defaults) ([]check, error) {
 	if e != nil {
 		return nil, e
 	}
-	checks = append(checks, check{"pack.threads", workers == expectedWorkers && overridden == 4 && objects == overrideObjects, fmt.Sprintf("real pack progress budget=%d, explicit=4; verify-pack validated the same %d complete objects", workers, objects)})
+	checks = append(checks, check{Name: "pack.threads", OK: workers == expectedWorkers && overridden == 4 && objects == overrideObjects, Detail: fmt.Sprintf("real pack progress budget=%d, explicit=4; verify-pack validated the same %d complete objects", workers, objects)})
 	for _, key := range []string{"pack.windowMemory", "pack.deltaCacheSize", "core.deltaBaseCacheLimit"} {
 		expected, e := parseDefaultByteSize(values[strings.ToLower(key)])
 		if e != nil {
@@ -364,7 +403,7 @@ func defaultResourceBehavior(git string, d defaults) ([]check, error) {
 		if e != nil {
 			return nil, e
 		}
-		checks = append(checks, check{key, actual == expected && control == 8<<20, fmt.Sprintf("soft window/cache knob resolved to %d bytes; explicit control=%d bytes; both real packs verified; not a process RSS ceiling", actual, control)})
+		checks = append(checks, check{Name: key, OK: actual == expected && control == 8<<20, Detail: fmt.Sprintf("soft window/cache knob resolved to %d bytes; explicit control=%d bytes; both real packs verified; not a process RSS ceiling", actual, control)})
 	}
 	if _, e = run(repo, nil, "gc", "--quiet"); e != nil {
 		return nil, e
@@ -373,6 +412,10 @@ func defaultResourceBehavior(git string, d defaults) ([]check, error) {
 		return nil, e
 	}
 	checks[0].Detail += "; manual gc and full fsck passed"
+	if !helperBound {
+		checks = append(checks, check{Name: "lfs.concurrenttransfers", OK: true, Skipped: true, Detail: "explicit skip: no manifest-bound bundled LFS helper owns the probed git; PATH helper provenance is refused by contract"})
+		return checks, nil
+	}
 	lfsEnv := fixtureEnv(env, map[string]string{"PATH": helper.bin + string(os.PathListSeparator) + helper.helperDir, "GIT_EXEC_PATH": helper.helperDir})
 	actual, e := runProcess(ctx, repo, lfsEnv, nil, helper.path, "env")
 	if e != nil || actual.code != 0 {
@@ -397,6 +440,6 @@ func defaultResourceBehavior(git string, d defaults) ([]check, error) {
 	if e != nil {
 		return nil, e
 	}
-	checks = append(checks, check{"lfs.concurrenttransfers", defaultLFS == wantedLFS && controlLFS == 4, fmt.Sprintf("exact bundled LFS env ConcurrentTransfers=%d; Git -c control=%d; helper sha256=%s", defaultLFS, controlLFS, helper.sha256)})
+	checks = append(checks, check{Name: "lfs.concurrenttransfers", OK: defaultLFS == wantedLFS && controlLFS == 4, Detail: fmt.Sprintf("exact bundled LFS env ConcurrentTransfers=%d; Git -c control=%d; helper sha256=%s", defaultLFS, controlLFS, helper.sha256)})
 	return checks, nil
 }

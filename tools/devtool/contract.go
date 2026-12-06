@@ -80,7 +80,9 @@ func toolchainInvocations(a *app) []string {
 
 func verifyRepoContract(a *app, o options) error {
 	var checks []check
-	add := func(name string, ok bool, detail string) { checks = append(checks, check{name, ok, detail}) }
+	add := func(name string, ok bool, detail string) {
+		checks = append(checks, check{Name: name, OK: ok, Detail: detail})
+	}
 	text := func(relative string) string {
 		value, _ := read(a.path(relative))
 		return strings.ReplaceAll(strings.TrimPrefix(value, "\ufeff"), "\r\n", "\n")
@@ -102,6 +104,7 @@ func verifyRepoContract(a *app, o options) error {
 		}
 	}
 	add("defaults-documented", len(missing) == 0, strings.Join(missing, ", "))
+	add("defaults-skip-not-silent", strings.Contains(text("AGENTS.md"), "禁止静默跳过或假通过") && strings.Contains(document, "explicit `skip`") && strings.Contains(text("tools/devtool/defaults_resource.go"), "Skipped: true"), "capability-scoped probes record explicit skips, never silent passes")
 	bridge := text("native-core/launcher/windows-bridge.c")
 	add("bridge-compares-file-identity", strings.Contains(bridge, "GetFileInformationByHandle"), "volume serial and file index")
 	add("bridge-limits-forwarding-depth", strings.Contains(bridge, "DEPTH_LIMIT"), "bounded bridge forwarding")

@@ -186,9 +186,10 @@ func (d defaults) powershell() string {
 }
 
 type check struct {
-	Name   string `json:"name"`
-	OK     bool   `json:"ok"`
-	Detail string `json:"detail"`
+	Name    string `json:"name"`
+	OK      bool   `json:"ok"`
+	Skipped bool   `json:"skipped,omitempty"`
+	Detail  string `json:"detail"`
 }
 
 func agreement(a *app) (defaults, []check, error) {
@@ -200,16 +201,16 @@ func agreement(a *app) (defaults, []check, error) {
 	if e != nil {
 		return d, nil, e
 	}
-	checks := []check{{"fragment-duplicate-keys", true, fmt.Sprintf("%d defaults", len(d.entries))}, {"migration-literal-matches-fragment", strings.Contains(text, `"`+d.powershell()+`"`), "PowerShell literal equals authoritative fragment"}, {"fragment-renders", strings.HasPrefix(d.core(), "\tautocrlf = input\n") && strings.HasPrefix(d.tail(), "[gc]"), "core and remaining sections render from one fragment"}}
+	checks := []check{{Name: "fragment-duplicate-keys", OK: true, Detail: fmt.Sprintf("%d defaults", len(d.entries))}, {Name: "migration-literal-matches-fragment", OK: strings.Contains(text, `"`+d.powershell()+`"`), Detail: "PowerShell literal equals authoritative fragment"}, {Name: "fragment-renders", OK: strings.HasPrefix(d.core(), "\tautocrlf = input\n") && strings.HasPrefix(d.tail(), "[gc]"), Detail: "core and remaining sections render from one fragment"}}
 	var bad []string
 	for _, entry := range d.entries {
 		if e := validateDefaultValue(entry); e != nil {
 			bad = append(bad, entry.section+"."+entry.key)
 		}
 	}
-	checks = append(checks, check{"fragment-value-shapes", len(bad) == 0, strings.Join(bad, ", ")})
+	checks = append(checks, check{Name: "fragment-value-shapes", OK: len(bad) == 0, Detail: strings.Join(bad, ", ")})
 	_, e = d.resources()
-	checks = append(checks, check{"common-resource-defaults", e == nil, "six bounded resource settings render from the authoritative fragment"})
+	checks = append(checks, check{Name: "common-resource-defaults", OK: e == nil, Detail: "six bounded resource settings render from the authoritative fragment"})
 	return d, checks, nil
 }
 func init() {
@@ -255,10 +256,16 @@ func checkRuntimeDefaults(a *app, o options) error {
 	}
 	ok := true
 	for _, c := range checks {
-		if !c.OK {
+		if !c.OK && !c.Skipped {
 			ok = false
 		}
-		fmt.Fprintf(a.out, "%-40s %t %s\n", c.Name, c.OK, c.Detail)
+		status := "false"
+		if c.Skipped {
+			status = "skip"
+		} else if c.OK {
+			status = "true"
+		}
+		fmt.Fprintf(a.out, "%-40s %s %s\n", c.Name, status, c.Detail)
 	}
 	report := record{"git": o.value("git", "git"), "default_count": len(d.entries), "long_paths_enabled": longPathsPolicy(), "checks": checks, "ok": ok}
 	if o.get("json") != "" {
@@ -478,7 +485,9 @@ func defaultBehavior(a *app, git string, d defaults) ([]check, error) {
 		return e
 	}
 	var checks []check
-	add := func(name string, ok bool, detail string) { checks = append(checks, check{name, ok, detail}) }
+	add := func(name string, ok bool, detail string) {
+		checks = append(checks, check{Name: name, OK: ok, Detail: detail})
+	}
 	repo, e := init("longpaths")
 	if e != nil {
 		return nil, e

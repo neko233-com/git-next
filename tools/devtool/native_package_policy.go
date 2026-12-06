@@ -631,13 +631,13 @@ func nativePackageValidationProbes(a *app, o options) (returned error) {
 		status = "fail"
 	}
 	for _, check := range checks {
-		if !check.OK {
+		if !check.OK && !check.Skipped {
 			status = "fail"
 		}
 	}
 	checkRecords := []any{}
 	for _, check := range checks {
-		checkRecords = append(checkRecords, record{"name": check.Name, "ok": check.OK, "detail": check.Detail})
+		checkRecords = append(checkRecords, record{"name": check.Name, "ok": check.OK, "skipped": check.Skipped, "detail": check.Detail})
 	}
 	results = append(results, record{"case": "common-resource-behavior", "status": status, "checks": checkRecords, "argument_class": "isolated-native-Git-Trace2-pack-verify-cache-resolution-owned-lfs-env"})
 	if status != "pass" {
