@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 git-next contributors. MIT license. -->
+<!--
+  The only Windows installer: one unsigned per-machine MSI that installs the
+  pure Go CLI (git.exe) under Program Files and appends its bin directory to
+  the system PATH. No user-scope MSI, no terminal/GUI, no bundled MSYS or
+  native runtime, no code signing. The payload file list is intentionally a
+  single File row; tools/devtool/package-windows rejects anything larger.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="git-next" Manufacturer="neko233-com" Language="1033"
+           Version="$(MsiVersion)" ProductCode="$(ProductCode)" UpgradeCode="$(UpgradeCode)"
+           Scope="perMachine" InstallerVersion="500" Compressed="yes">
+    <MajorUpgrade Schedule="afterInstallValidate" AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer git-next version is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPCOMMENTS" Value="git-next pure Go CLI; unsigned" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/neko233-com/git-next" />
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+    <Property Id="REBOOT" Value="ReallySuppress" />
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="git-next">
+        <Directory Id="BINDIR" Name="bin" />
+      </Directory>
+    </StandardDirectory>
+    <Component Id="GitExe" Directory="BINDIR" Guid="{6E6C1B0E-3E2D-4A6E-9C62-0F3B21D8B1A1}">
+      <File Id="GitExeFile" Source="$(ExePath)" Name="git.exe" KeyPath="yes" />
+    </Component>
+    <Component Id="PathIntegration" Directory="BINDIR" Guid="{9B7C5C2E-6D4A-4F7A-8F3B-2C1E5A9D7C42}">
+      <RegistryValue Root="HKLM" Key="Software\git-next\MSI\$(Platform)" Name="InstallRoot"
+                     Value="[INSTALLFOLDER]" Type="string" KeyPath="yes" />
+      <Environment Id="MachinePath" Name="PATH" Value="[BINDIR]" Action="set" Part="last"
+                   System="yes" Permanent="no" />
+      <RemoveFolder Id="RemoveBin" Directory="BINDIR" On="uninstall" />
+      <RemoveFolder Id="RemoveInstall" Directory="INSTALLFOLDER" On="uninstall" />
+    </Component>
+    <Feature Id="Cli" Title="git-next CLI" Level="1">
+      <ComponentRef Id="GitExe" />
+      <ComponentRef Id="PathIntegration" />
+    </Feature>
+  </Package>
+</Wix>

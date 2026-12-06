@@ -1,6 +1,21 @@
 # Installation and removal
 
-The current published release is **v1.0.3**, official latest, published at `2026-10-23T20:44:12Z` from source `05dac2a938784ce03a2de219349c4d381a637ab5`. R8 local correctness passes 16 lanes with exactly `terminal-rust-contracts` and `terminal-native-desktop` waived; paired performance passes 5/5, and fresh Windows x64 user/machine MSI lifecycles pass 27/26 checks. Final staging and scoped Windows x64 machine workstation acceptance are complete. All 28 remote asset digests match the local release, with 27 assets checksummed and two small assets independently downloaded and verified. The four MSI packages are actually `NotSigned`; no cryptographic signature verification is claimed. [Release](https://github.com/neko233-com/git-next/releases/tag/v1.0.3) · [Completion evidence](https://github.com/neko233-com/git-next/blob/main/docs/benchmarks/native-publication-20261024.json) · [Delivery status](DELIVERY_STATUS.md).
+## Current Windows package (2026-12-06)
+
+Windows ships one unsigned per-machine MSI built from the pure Go CLI: `git-next-0.1.0-go-windows-x64.msi` (about 3.6 MiB). It installs only `git.exe` to `Program Files\git-next\bin`, appends that directory to the system `PATH` and writes HKLM. There is no user-scope MSI, no code signing, no terminal/GUI, no bundled MSYS/PortableGit runtime and no update service. Build and verification steps are in [CLI_PACKAGE.md](CLI_PACKAGE.md). Install from an elevated shell:
+
+```powershell
+msiexec /i .\git-next-0.1.0-go-windows-x64.msi
+git --version
+```
+
+`complete_git_parity` remains false; this is a CLI preview.
+
+## Historical native-runtime installation (retired)
+
+Everything below describes the retired native C/MSYS packages whose tags and releases were removed on 2026-12-06. It is retained as evidence only and must not be used for new installations.
+
+The last recorded native release candidate was **v1.0.3**, published at `2026-10-23T20:44:12Z` from source `05dac2a938784ce03a2de219349c4d381a637ab5`. R8 local correctness passes 16 lanes with exactly `terminal-rust-contracts` and `terminal-native-desktop` waived; paired performance passes 5/5, and fresh Windows x64 user/machine MSI lifecycles pass 27/26 checks. Final staging and scoped Windows x64 machine workstation acceptance are complete. All 28 remote asset digests match the local release, with 27 assets checksummed and two small assets independently downloaded and verified. The four MSI packages are actually `NotSigned`; no cryptographic signature verification is claimed. [Release](https://github.com/neko233-com/git-next/releases/tag/v1.0.3) · [Completion evidence](https://github.com/neko233-com/git-next/blob/main/docs/benchmarks/native-publication-20261024.json) · [Delivery status](DELIVERY_STATUS.md).
 
 The final bootstrap completed in **1,075.391 seconds**. Independent readback matched **10,698 immutable files / 1,362,711,981 bytes**, inspected **10,714 files / Python 0**, passed both owned P4 dispatches, confirmed the SYSTEM updater task and found **12 personal profiles / 0 changes**. This workstation proof covers Windows x64 machine scope. Windows ARM64 has build/table/static evidence, and real Mac CLI/runtime evidence does not establish a full host installer/update-service lifecycle.
 

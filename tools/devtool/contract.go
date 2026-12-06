@@ -155,6 +155,14 @@ func verifyRepoContract(a *app, o options) error {
 		add("tracked-files-use-lf", true, "skipped: Git unavailable")
 	}
 	add("no-github-workflows", !exists(a.path(".github/workflows")), "GitHub Actions remain absent")
+	cliRecipe := text("packaging/windows/Product.Cli.wxs")
+	add("windows-single-machine-msi", strings.Contains(cliRecipe, `Scope="perMachine"`) &&
+		strings.Count(cliRecipe, "<File ") == 1 &&
+		!strings.Contains(cliRecipe, "git-terminal") && !strings.Contains(cliRecipe, "CustomAction"),
+		"one unsigned per-machine MSI with a single CLI payload")
+	cliPacker := text("tools/devtool/packaging_cli_msi.go")
+	add("windows-msi-size-budget", strings.Contains(cliPacker, "cliMSIBudget") && strings.Contains(cliPacker, "checkCompiledCLIMSI"), "lean MSI is budgeted and re-read")
+	add("windows-msi-task", strings.Contains(text("Taskfile.yml"), "package:windows"), "single Windows packaging entry point")
 	_, userMSI := packageValidationCases["msi-user"]
 	_, machineMSI := packageValidationCases["msi-machine"]
 	add("package-policy-bounded", len(packageValidationCases) == 2 && userMSI && machineMSI, "explicit package policy can waive only the two MSI lifecycle rows")
@@ -207,7 +215,7 @@ func verifyRepoContract(a *app, o options) error {
 		paths, walkError := files(a.path(dir))
 		if walkError == nil {
 			for _, p := range paths {
-				if strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "contract.go") {
+				if strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "contract.go") && !strings.HasSuffix(p, "guards.go") {
 					if rel, relError := filepath.Rel(a.root, p); relError == nil {
 						cgoSources += text(filepath.ToSlash(rel))
 					}

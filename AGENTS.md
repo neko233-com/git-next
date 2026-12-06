@@ -55,11 +55,13 @@
 
 ## 强制 Windows 安装程序
 
-- 包的职责是声明式的：文件、注册表值、快捷方式。任何有状态的东西——运行时配置、更新注册、接管——都是**集成**，必须幂等，且绝不能让文件安装失败。一个在复制五分钟之后失败的自定义动作，会因为一个无关的问题毁掉一次正确的安装。
-- 每个自定义动作先记录自己的失败再上报（`%ProgramData%\git-next\logs\msi-action-<mode>.log`，回退到本地应用数据根）。光秃秃的 `Error 1722` 不是可接受的失败形态。
-- 有状态的集成通过 `git install verify` 报告，而不是只靠安装程序退出码。校验器只读、不加锁，因此在产品使用中或其它东西已损坏时依然可用。
-- 已接管安装上的 `/x` 被拒绝是有意为之：先回滚接管。不得为了让测试通过而削弱该守卫。
-- 用 `go -C tools/devtool run . msi-lifecycle` 测试生命周期，绝不要在可用工具链上覆盖安装。机器作用域只接受 Program Files 内的根目录。
+- Windows 只交付一个安装包：`package-windows` 产出的 per-machine MSI。禁止 user 级 MSI、禁止第二个 EXE/MSI 变体；不做代码签名，未签名是预期状态。
+- payload 只有 Go CLI 本身（`bin/git.exe` 的单个 File 行）。禁止捆绑 MSYS/PortableGit、原生 C 引擎、终端/GUI、LFS 辅助、更新器、语言运行时或对应源码。`git-next 就是 git 的纯命令行`。
+- 安装位置固定为 `Program Files\git-next\bin`；只写 HKLM，并在系统 PATH 末尾追加该目录；卸载必须移除这些写入。
+- `package-windows` 从二进制自报的 `version --json` 取版本，核对 PE 架构、perMachine/ALLUSERS、单 File 行、Program Files 目录和唯一 PATH 表项；MSI 超过 `cliMSIBudget`（12 MiB）直接失败。
+- 哈希一致不等于发布者签名。不得把未签名 MSI 描述成已签名发布物。
+- `build-msi`/`native-msi`/`prepare-native-release` 仅保留为历史工具，不再面向发布；不得用它们产出 Windows 交付物。
+- 旧完整运行时的自定义动作规则（幂等、失败日志、`git install verify`、接管守卫、`msi-lifecycle`）只适用于历史 MSI，不得套用到精简安装包。
 
 ## 强制文档
 
@@ -76,6 +78,8 @@
 
 - 产品主体、验收器、构建、打包、文档、发布编排与夹具全部用 Go 1.27；不再新增 Python 文件或 Python wrapper。保留 native C/MSI/迁移能力与平台脚本不得删除能力来宣称完成。范围与证据边界见 `docs/GO_TOOLING.md`；`migration-audit --require-complete` 必须如实报告剩余 Python。
 - `task verify` 是最低本地门禁：`CGO_ENABLED=0`、gofmt 无差异、`go vet ./...`、`go test -shuffle=on -count=1 ./...`、`check-locales`、`verify-repo-contract`、`no-cgo`、`build-go-client` 与 `cli-accept --tier l0` 全部通过。
+
+Windows 安装包用 `go -C tools/devtool run . package-windows --binary target/release/git.exe --wix <wix.exe 5.0.2> --output-dir target/release-assets` 构建（Taskfile 通过 `WIX_EXE` 传入编译器路径）；命令自检 perMachine、单 File 行、Program Files 目录、唯一 PATH 表项与 12 MiB 预算。
 
 CLI 合并/tag 门禁：
 
@@ -103,7 +107,7 @@ Go 的 `verify-repo-contract` 检查的是本文件写下的规则，而不是�
 - 禁止使用 GitHub Actions 打包或消耗 Actions 构建额度。格式化、vet、CGO=0 测试、打包与校验和全部在本机运行。
 - 不得把 GitHub CI 状态当作发布闸门。
 - 使用 Conventional Commits 和 `Assisted-by:` 尾注。禁止 force push、amend、squash 和自动 sign-off——sign-off 必须由人完成。
-- 禁止发布逐特性的增量版本。完成完整需求范围并逐条验证后，再创建一个整合的标签与包版本。
+- 禁止发布逐特性的增量版本。完成完整需求范围并逐条验证后，再创建一个整合的标签与包版本。Windows 只发布一个未签名 machine MSI；不再发布 user MSI、ARM64 MSI 或完整运行时安装包。
 - 用户明确选择 Docker、交叉编译和安装包验证、免除完整宿主安装生命周期时，可用独立 `--package-validation-policy` 记录该授权。此策略只允许 `msi-user`、`msi-machine` 标记为 `waived`，不得标记为运行通过；必须绑定精确 matrix、五平台归档、四个 MSI、清单及实际静态包/隔离迁移/六项资源行为探针。其它正确性、Mac CLI、Docker、CGO=0、校验和与性能门禁不变。终端豁免仍是另一份仅限两项终端检查的授权。
 - 无安装包验证策略时保留全部原门禁；未知豁免项、缺少明确用户授权、探针失败、输入或授权文件变更一律拒绝发布。发布证明和校验和资产必须保留策略、探针与未执行安装生命周期的事实，不得把打包检查冒充真实安装。范围、兼容性与回滚见 `docs/GO_TOOLING.md`。
 

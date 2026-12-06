@@ -72,17 +72,12 @@ tasks:
   no-rust:
     desc: Refuse Rust sources, Cargo files and rust toolchain calls
     cmds:
-      - 'test -z "$(find . -name "*.rs" | grep -v target)"'
-      - 'test -z "$(find . -name Cargo.toml)"'
-      - 'test -z "$(find . -name Cargo.lock)"'
-      - 'test -z "$(find . -name rust-toolchain.toml)"'
-      - 'test -z "$(grep -R -n -E "(^|[^a-zA-Z])(cargo|rustc)([^a-zA-Z]|$)" tools/devtool --include="*.go" | grep -v "_test.go:")"'
+      - go -C tools/devtool run . check-no-rust
 
   no-cgo:
     desc: Refuse cgo source and require CGO_ENABLED=0
     cmds:
-      - test "$(go env CGO_ENABLED)" = "0"
-      - 'test -z "$(grep -R -n -E "^[[:space:]]*import[[:space:]]+\"C\"|#cgo" cmd internal tools --include="*.go")"'
+      - go -C tools/devtool run . check-no-cgo
 
   build:
     desc: Build the Go client into target/release
@@ -90,11 +85,18 @@ tasks:
       - go -C tools/devtool run . build-go-client
 
   package:release:
-    desc: Package a CGO-free distributable archive for the current platform (no upload, no tag)
+    desc: Package the single Windows machine MSI or a POSIX archive (no upload, no tag)
     cmds:
       - task: no-cgo
       - task: build
-      - go -C tools/devtool run . package-release {{.RELEASE_PLATFORM}}
+      - '{{if eq OS "windows"}}go -C tools/devtool run . package-windows --binary {{.CLI_BIN}} --wix "{{.WIX_EXE}}" --output-dir target/release-assets{{else}}go -C tools/devtool run . package-release {{.RELEASE_PLATFORM}}{{end}}'
+
+  package:windows:
+    desc: Build the single unsigned per-machine MSI from the pure Go CLI (~4 MB)
+    cmds:
+      - task: no-cgo
+      - task: build
+      - go -C tools/devtool run . package-windows --binary {{.CLI_BIN}} --wix "{{.WIX_EXE}}" --output-dir target/release-assets
 
   accept:l0:
     desc: CLI acceptance, L0 merge/tag gate
