@@ -2,7 +2,7 @@
 
 **历史重置（2026-12-06）。** 此前的全部 tags 与 GitHub Release（`v0.3.0`、`v1.0.0`、`v1.0.1`、`v1.0.3`、`v1.0.4`、`v1.0.5`）已删除。Windows 现在只交付一个未签名的全局 MSI，由纯 Go CLI 构建：
 
-- `git-next-0.1.0-go-windows-x64.msi` —— 约 **3.6 MiB**，载荷只有 `git.exe`（未压缩 10.8 MiB）。
+- `git-next-0.2.0-go-windows-x64.msi` —— 约 **3.9 MiB**，载荷只有 `git.exe`（未压缩 11.4 MiB）。
 - 安装到 `Program Files\git-next\bin`，把该目录追加到系统 `PATH`，只写 HKLM。
 - 没有用户级 MSI、没有第二个 EXE/MSI、没有终端/GUI、不捆绑 MSYS/PortableGit 或原生运行时、没有更新服务、不做代码签名。
 
