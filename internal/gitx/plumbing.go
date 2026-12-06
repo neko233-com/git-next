@@ -748,7 +748,7 @@ func (c *Context) cmdVersion(p *cli.Parsed) error {
   "version": %q,
   "implementation": "go",
   "acceptance_contract": "go",
-  "engine": "go-git/v5 v5.19.1",
+  "engine": "go-git/v6 v6.0.0-beta.2",
   "behavior_spec": "https://git-scm.com/docs",
   "native_git_linked": false,
   "ssh": "embedded (no external ssh fallback)",
@@ -763,7 +763,7 @@ func (c *Context) cmdVersion(p *cli.Parsed) error {
 	}
 	fmt.Printf("git-next version %s (experimental)\n", Version)
 	if p.Has("build-options") {
-		fmt.Printf("implementation: go\nengine: go-git/v5 v5.19.1\nbehavior spec: https://git-scm.com/docs\nnative Git linked: false\nssh: embedded\ncpu: %s\nos: %s\nexternal Git fallback: disabled\nexternal OpenSSH fallback: disabled\ncomplete Git parity: false\n", runtime.GOARCH, runtime.GOOS)
+		fmt.Printf("implementation: go\nengine: go-git/v6 v6.0.0-beta.2\nbehavior spec: https://git-scm.com/docs\nnative Git linked: false\nssh: embedded\ncpu: %s\nos: %s\nexternal Git fallback: disabled\nexternal OpenSSH fallback: disabled\ncomplete Git parity: false\n", runtime.GOARCH, runtime.GOOS)
 	}
 	return nil
 }
