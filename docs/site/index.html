@@ -16,7 +16,7 @@ go -C tools/devtool run . package-windows --binary target/release/git.exe `
 <h2>Tooling and gates</h2>
 <p>Go 1.27.3 owns the client, acceptance runner, build, packaging, documentation, fixtures, benchmarks and release tooling, including the <code>git-p4</code> helper. <code>Taskfile.yml</code> is the local entry point; <code>task verify</code> aggregates formatting, vet, CGO=0/no-cgo guards, shuffled tests, locale and contract checks, the build and L0 acceptance.</p>
 <p>No Rust sources, Cargo files or vendored Rust crates are part of the product. No GitHub Actions are used for packaging or verification. Unconfigured text is LF.</p>
-<p><code>package-windows</code> reads the version from the binary's own <code>version --json</code>, checks the PE architecture, <code>ALLUSERS=1</code>, the single <code>File</code> row, the Program Files target and the single system <code>PATH</code> row, and refuses an MSI above <code>cliMSIBudget</code> (12 MiB). Current output is 3,727,360 bytes with a <code>NotSigned</code> signature.</p>
+<p><code>package-windows</code> reads the version from the binary's own <code>version --json</code>, checks the PE architecture, <code>ALLUSERS=1</code>, the single <code>File</code> row, the Program Files target and the single system <code>PATH</code> row, and refuses an MSI above <code>cliMSIBudget</code> (12 MiB). Current output is about 3.6 MiB with a <code>NotSigned</code> signature; the adjacent receipt carries the exact byte count and SHA-256.</p>
 <h2>Commands</h2>
 <pre><code class="language-sh">git --version
 git version --json

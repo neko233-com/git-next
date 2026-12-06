@@ -24,7 +24,7 @@ Go 1.27.3 owns the client, acceptance runner, build, packaging, documentation, f
 
 No Rust sources, Cargo files or vendored Rust crates are part of the product. No GitHub Actions are used for packaging or verification. Unconfigured text is LF.
 
-`package-windows` reads the version from the binary's own `version --json`, checks the PE architecture, `ALLUSERS=1`, the single `File` row, the Program Files target and the single system `PATH` row, and refuses an MSI above `cliMSIBudget` (12 MiB). Current output is 3,727,360 bytes with a `NotSigned` signature.
+`package-windows` reads the version from the binary's own `version --json`, checks the PE architecture, `ALLUSERS=1`, the single `File` row, the Program Files target and the single system `PATH` row, and refuses an MSI above `cliMSIBudget` (12 MiB). Current output is about 3.6 MiB with a `NotSigned` signature; the adjacent receipt carries the exact byte count and SHA-256.
 
 ## Commands
 

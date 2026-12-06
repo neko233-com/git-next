@@ -24,7 +24,7 @@ Go 1.27.3 是客户端、验收器、构建、打包、文档、夹具、基准�
 
 产品不含 Rust 源码、Cargo 文件或 vendored Rust crate。打包与验证不使用 GitHub Actions。未配置的文本一律 LF。
 
-`package-windows` 从二进制自己的 `version --json` 取版本，核对 PE 架构、`ALLUSERS=1`、单条 `File` 行、Program Files 目录和唯一系统 `PATH` 行；超过 `cliMSIBudget`（12 MiB）直接失败。当前产物 3,727,360 字节，签名状态 `NotSigned`。
+`package-windows` 从二进制自己的 `version --json` 取版本，核对 PE 架构、`ALLUSERS=1`、单条 `File` 行、Program Files 目录和唯一系统 `PATH` 行；超过 `cliMSIBudget`（12 MiB）直接失败。当前产物约 3.6 MiB，签名状态 `NotSigned`；精确字节数与 SHA-256 见同目录回执。
 
 ## 命令
 

@@ -42,7 +42,7 @@ go -C tools/devtool run . package-windows --binary target/release/git.exe `
 - The PE machine is x64.
 - The MSI contains exactly one `File` row named `git.exe` with the exact byte size.
 - `ALLUSERS=1` (per-machine), `INSTALLFOLDER` under `ProgramFiles64Folder`, and one system `PATH` row pointing at `[BINDIR]`.
-- The compiled MSI is at most `cliMSIBudget` (12 MiB); the current 3,727,360 bytes leaves room for Go growth but fails closed if the old runtime is bundled again.
+- The compiled MSI is at most `cliMSIBudget` (12 MiB); the current output is about 3.6 MiB, leaving room for Go growth but failing closed if the old runtime is bundled again.
 - The recipe hash is unchanged across compilation.
 
 The receipt records SHA-256, size, version, product/upgrade codes, WiX version and `installation_runtime_accepted: false`.
