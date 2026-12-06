@@ -14,7 +14,7 @@ Published release source: `06b073593a5765ff4db204f7e454584990868881`; built-code
 
 **The following paragraph retains the pre-publication checkpoint verbatim; its pending flags describe that earlier time.**
 
-**Retained r1 checkpoint and archive-layout correction.** The earlier 14-pass/4-waived correctness result (239.890 seconds) and five-pass performance result (618.615 seconds) remain unchanged in [Git history](https://github.com/neko233-com/git-next/blob/4d61669ddf4276c52fd977f048ccb72218cd7805/docs/DELIVERY_STATUS.json) and their original local reports. r1 staging then rejected a Mac candidate whose package.json was under a product-directory prefix; it was not published. The r3 candidate places the same payload at the archive root, retains the same native core source identity, and has newly executed Mac 51/P4/Python-absence validation. The distinct r2 matrix binds that new archive and reruns all fourteen non-waived correctness lanes and all five performance lanes. This changes archive layout, not Git storage or the parser's acceptance rules. Final staging/publication remain pending, and 1.0.4 installation runtime acceptance is still false.
+**Retained r1 checkpoint and archive-layout correction.** The earlier 14-pass/4-waived correctness result (239.890 seconds) and five-pass performance result (618.615 seconds) remain unchanged in Git history and their original local reports. r1 staging then rejected a Mac candidate whose package.json was under a product-directory prefix; it was not published. The r3 candidate places the same payload at the archive root, retains the same native core source identity, and has newly executed Mac 51/P4/Python-absence validation. The distinct r2 matrix binds that new archive and reruns all fourteen non-waived correctness lanes and all five performance lanes. This changes archive layout, not Git storage or the parser's acceptance rules. Final staging/publication remain pending, and 1.0.4 installation runtime acceptance is still false.
 
 ## Published 1.0.3: approved release scope complete · 2026-10-25
 
@@ -43,7 +43,7 @@ unverified and outside the approved gate. Existing ARM packages are retained.
 Four MSIs remain `NotSigned`, with no signer configured. The Go client has
 `complete_git_parity=false`; native acceptance does not promote it. The Rust
 preview has been removed and its reports remain only as historical v1.0.x
-release evidence. [Delivery status](DELIVERY_STATUS.md).
+release evidence. Delivery status.
 
 ## Historical packaging and Rust preview readiness notes
 
@@ -153,7 +153,7 @@ matrix over dirty/staged/conflicted states and an interrupted-checkout test.
 **The installer now installs, and it took four defects to get there.** `msiexec`
 returns 1619 from a non-elevated shell here, but from an elevated one the package
 installs, repairs, upgrades over an existing product and uninstalls, with receipts in
-[the installer proof](MSI-PROOF.md). Getting to that state found four real defects: a
+the installer proof. Getting to that state found four real defects: a
 custom action could roll back a correct installation over an optional integration;
 custom action failures produced a bare `Error 1722` with no reason; the entry points
 silently stayed as 8 KB forwarders because Windows Installer keeps a same-version file;
@@ -212,6 +212,6 @@ works":
 - **Determinism.** Machine formats do not change with the interface language; the
   contract printed by `compatibility` is the contract enforced by the guard.
 - **Performance.** Measured faster than the reference on local operations and on a
-  local `gitsss` clone; see [clone measurement](CLONE-BENCHMARK.md).
+  local `gitsss` clone; see clone measurement.
 - **Language and documentation.** A new language is a file with an automated checker;
   the manual is written for people who do not know Git yet.

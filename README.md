@@ -39,8 +39,9 @@ git update check
 
 `git --version` identifies git-next and its compatibility baseline. Normal Git commands use the Go engine. User-configured hooks, filters and helper programs keep their normal Git behavior. [Compatibility](docs/COMPATIBILITY.md) · [Defaults](docs/DEFAULTS.md) · [Installation](docs/INSTALLATION.md).
 
-## Historical native pipeline
+## Legacy purge
 
-The native C engine, owned MSYS runtime, four-MSI matrix and five-platform archives remain in the tree as historical tooling and evidence only. They are no longer the Windows release path and must not be republished. Their `docs/DELIVERY_STATUS.json` and `docs/benchmarks/` records describe earlier artifacts whose tags and releases no longer exist.
-
-The native core is GPL-2.0-only with declared dependency licenses and corresponding source bundles. [Source/license delivery](docs/CORRESPONDING_SOURCES.md).
+The former native C engine, MSYS runtime, git-terminal, GCM credential helper, takeover/updater
+scripts and the four-MSI matrix are fully deleted - they exist only in Git history and must not be
+republished. The repository now contains the pure-Go CLI, its gates and its packaging tools, nothing
+else. `docs/benchmarks/` keeps the historical measurement records behind `docs/WHY-GIT-NEXT.md`.

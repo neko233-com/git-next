@@ -27,7 +27,7 @@ Go owns build, packaging, documentation, fixtures, benchmarks and release toolin
 and the product's `git-p4` helper. Necessary PowerShell and POSIX shell scripts
 remain. The 115-file Python retirement removes the owned Python toolchain and
 product helper dependency; it does not remove Git's supported helper interfaces.
-[Tooling](GO_TOOLING.md) and [delivery status](DELIVERY_STATUS.md) define that scope.
+[Tooling](GO_TOOLING.md) and delivery status define that scope.
 
 Windows uses serial index/grep reads and disables `fscache`, `fsmonitor` and
 `preload` through the authoritative defaults fragment. In the
@@ -128,7 +128,7 @@ advantage for other machines, workloads or versions.
   Git 2.55.0.windows.3, recorded 3379 ms for the reference and 2726 ms for git-next
   (1.24x). Clone includes server pack generation; this fixture does not establish
   current 1.0.3 performance or throughput to a remote provider. See the historical
-  [clone measurement](CLONE-BENCHMARK.md) for its method and limits.
+  clone measurement for its method and limits.
 - **Large full scans remain a measured latency limit.** The 2026-10-21 artifact's
   complete `status` over 100,000 files took about 1.9 s and full worktree `grep`
   about 7.7 s; these are dated measurements, not current-version guarantees.
@@ -148,7 +148,7 @@ healthy, is this installation trustworthy, and can a tool depend on the answer".
 
 **Separate product and preview contracts.** The native distribution retains Git's
 command and repository semantics, with the product extensions and platform scope
-described in [compatibility](COMPATIBILITY.md) and [delivery status](DELIVERY_STATUS.md).
+described in [compatibility](COMPATIBILITY.md) and delivery status.
 The independent Go client has a smaller declared command subset and its own
 `git compatibility`/`git doctor` contract (`complete_git_parity` is false). Client
 refusals, such as the documented `pull --ff-only` boundary, must not be presented as
@@ -175,7 +175,7 @@ the owned CLI/runtime with scoped registration and guarded compatibility bridges
 Takeover and recovery preserve configuration and verify owned content; lifecycle
 guards protect the installed package and its rollback transaction. Actual final-byte
 installation, repair and rollback results are recorded in
-[delivery status](DELIVERY_STATUS.md); candidate build output alone is insufficient.
+delivery status; candidate build output alone is insufficient.
 
 **The terminal is part of the install.** Git-Terminal is the same product family and
 the same managed installation: the shell it starts puts the git-next `bin` first on
@@ -192,7 +192,7 @@ That Go locale workflow is separate from the native catalog implementation.
 dated reports and an artifact binding. Historical fixture reports keep their original
 inputs and limitations; they cannot establish the current candidate's acceptance.
 Missed targets and failed checks remain recorded in the reports and
-[delivery status](DELIVERY_STATUS.md).
+delivery status.
 
 ## What it deliberately does not do
 
@@ -207,5 +207,5 @@ Missed targets and failed checks remain recorded in the reports and
 - It does not provide a Git GUI. The terminal is a terminal.
 
 The native product's measured scope and open items are in
-[delivery status](DELIVERY_STATUS.md); the independent Go client's command subset
+delivery status; the independent Go client's command subset
 and the historical Rust preview receipts are in [compatibility](COMPATIBILITY.md).

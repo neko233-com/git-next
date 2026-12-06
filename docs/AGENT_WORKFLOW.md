@@ -64,7 +64,7 @@ Captured Windows fixture Git commands use `CREATE_NO_WINDOW`; interactive produc
 
 The authoritative repository rules remain [AGENTS.md](../AGENTS.md). This document describes the consolidated work sequence requested for this delivery; it does not grant permission to change unrelated work or bypass incomplete compatibility.
 
-The [fixed delivery ledger](DELIVERY_STATUS.md) defines ten whole deliverables and their current evidence. Finish all seven implementation deliverables before running any product regression, MSI lifecycle trial or performance experiment. Necessary compilation, static syntax checks and documentation generation may continue during implementation. The consolidated batch entrypoint refuses to start while implementation items remain open. Historical subset checks do not close final-product gates.
+The fixed delivery ledger defines ten whole deliverables and their current evidence. Finish all seven implementation deliverables before running any product regression, MSI lifecycle trial or performance experiment. Necessary compilation, static syntax checks and documentation generation may continue during implementation. The consolidated batch entrypoint refuses to start while implementation items remain open. Historical subset checks do not close final-product gates.
 
 Every batch update must state which deliverable closed (or that none closed), completed/10, implementation completed/7, the remaining IDs and the next finite exit criterion. Do not substitute test counts or compiled files for product progress. Do not expand scope or add experiments to improve the apparent percentage. Collect regression failures before repairing them, then verify affected checks and final artifacts together.
 

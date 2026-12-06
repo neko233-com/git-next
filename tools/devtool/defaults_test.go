@@ -103,13 +103,9 @@ func TestResourceDefaultsRenderSharedSubsetAndKeepWindowsReadSafety(t *testing.T
 	if resources != want {
 		t.Fatalf("shared resource subset differs:\n%s", resources)
 	}
-	posix, e := posixRuntimeDefaults(d)
-	if e != nil || !strings.HasSuffix(posix, resources) || !strings.Contains(posix, "\tprocess = git-lfs filter-process\n\trequired = true\n") || !strings.Contains(posix, "\tdefaultBranch = main\n") {
-		t.Fatalf("POSIX assembly changed its existing LF/LFS/init policy: %q, %v", posix, e)
-	}
 	for _, forbidden := range []string{"fscache", "fsmonitor", "preloadIndex", "[index]", "[grep]", "autocrlf", "defaultBranch"} {
-		if strings.Contains(resources, forbidden) || (forbidden != "autocrlf" && forbidden != "defaultBranch" && strings.Contains(posix, forbidden)) {
-			t.Errorf("POSIX resource subset imported platform/read policy %s", forbidden)
+		if strings.Contains(resources, forbidden) {
+			t.Errorf("resource subset imported platform/read policy %s", forbidden)
 		}
 	}
 	values := map[string]string{}
@@ -185,13 +181,6 @@ func TestResourceDefaultsGitRepositoryAndCommandOverride(t *testing.T) {
 	for _, platform := range []string{"windows", "posix"} {
 		t.Run(platform, func(t *testing.T) {
 			text := d.block()
-			if platform == "posix" {
-				var e error
-				text, e = posixRuntimeDefaults(d)
-				if e != nil {
-					t.Fatal(e)
-				}
-			}
 			if e := os.WriteFile(system, []byte(text), 0600); e != nil {
 				t.Fatal(e)
 			}

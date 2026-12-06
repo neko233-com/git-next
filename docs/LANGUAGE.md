@@ -4,7 +4,7 @@ Every interface message of git-next comes from a locale document. A locale docum
 
 English is the source language. The message templates in the code are English, and a locale document only lists the messages it overrides. A message that a locale does not translate is shown in English rather than disappearing, so a partial translation degrades gracefully instead of breaking the interface.
 
-See [delivery status](DELIVERY_STATUS.md) for final package and workstation acceptance.
+See delivery status for final package and workstation acceptance.
 
 ## Commands
 

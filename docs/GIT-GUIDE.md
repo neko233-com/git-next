@@ -509,4 +509,4 @@ surface, and it refuses rather than pretending:
 and `git compatibility` prints the compatibility contract. Both are generated from
 the same report the guard uses, so they cannot drift from the behaviour. See
 [why git-next](WHY-GIT-NEXT.md) for what the build does beyond the Git command set,
-and [delivery status](DELIVERY_STATUS.md) for the measured scope.
+and delivery status for the measured scope.

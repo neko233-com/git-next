@@ -26,5 +26,3 @@ Go 1.27.3 是独立客户端、验收器、构建与发布编排的唯一语言�
 
 `docs/GO_IMPLEMENTATION.md` 与 `docs/PARITY_ROADMAP.md` 逐项标记通过 L0/full 的命令；未通过保持
 partial/planned。`complete_git_parity` 在全部行 accepted 前保持 false，安装替换保持阻断。
-`--package-validation-policy` 只允许 `msi-user`/`msi-machine` 标记 `waived`，不得标记为运行通过，
-且必须绑定精确 matrix 与实际行为探针；无该策略时保留全部原门禁。

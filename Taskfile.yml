@@ -1,7 +1,7 @@
 version: '3'
 
-# Go 1.27 is the only implementation language in this repository. Native C/MSI
-# inputs are built by tools/devtool, not by cargo or rustc.
+# Go 1.27 is the only implementation language in this repository. The product is
+# the pure-Go CLI; tools/devtool holds the gates and the packaging entry points.
 
 env:
   GOTOOLCHAIN: go1.27.3
@@ -9,10 +9,6 @@ env:
 
 vars:
   CLI_BIN: '{{if eq OS "windows"}}target/release/git.exe{{else}}target/release/git{{end}}'
-  # Current-platform release asset; cross-platform packaging is available by
-  # passing an explicit platform to `package-release` (windows-x64, linux-x64,
-  # linux-arm64, macos-arm64).
-  RELEASE_PLATFORM: '{{if eq OS "windows"}}windows-x64{{else if eq OS "linux"}}{{if eq ARCH "arm64"}}linux-arm64{{else}}linux-x64{{end}}{{else if eq OS "darwin"}}macos-arm64{{else}}windows-x64{{end}}'
 
 tasks:
   default:
@@ -30,25 +26,22 @@ tasks:
       - test -z "$(gofmt -l cmd internal tools/devtool)"
 
   vet:
-    desc: Vet the client and every independent Go module
+    desc: Vet the client and the devtool module
     cmds:
       - go vet -mod=mod ./...
       - go -C tools/devtool vet ./...
-      - go -C tools/git-p4 vet ./...
 
   test:
     desc: Run all Go tests with shuffled order and no cache
     cmds:
       - go test -mod=mod -shuffle=on -count=1 ./...
       - go -C tools/devtool test -shuffle=on -count=1 ./...
-      - go -C tools/git-p4 test -shuffle=on -count=1 ./...
 
   deps:verify:
     desc: Verify locked module dependencies
     cmds:
       - go mod verify
       - go -C tools/devtool mod verify
-      - go -C tools/git-p4 mod verify
 
   test:cover:
     desc: Produce a coverage profile for the client module
@@ -84,19 +77,23 @@ tasks:
     cmds:
       - go -C tools/devtool run . build-go-client
 
-  package:release:
-    desc: Package the single Windows machine MSI or a POSIX archive (no upload, no tag)
-    cmds:
-      - task: no-cgo
-      - task: build
-      - '{{if eq OS "windows"}}go -C tools/devtool run . package-windows --binary {{.CLI_BIN}} --wix "{{.WIX_EXE}}" --output-dir target/release-assets{{else}}go -C tools/devtool run . package-release {{.RELEASE_PLATFORM}}{{end}}'
-
   package:windows:
-    desc: Build the single unsigned per-machine MSI from the pure Go CLI (~4 MB)
+    desc: Build the single unsigned per-machine MSI from the pure Go CLI
     cmds:
       - task: no-cgo
       - task: build
       - go -C tools/devtool run . package-windows --binary {{.CLI_BIN}} --wix "{{.WIX_EXE}}" --output-dir target/release-assets
+
+  package:archives:
+    desc: Cross-compile the four CGO-free tar.gz release archives
+    cmds:
+      - task: no-cgo
+      - go -C tools/devtool run . package-archives --output target/release-assets
+
+  checksums:
+    desc: Regenerate SHA256SUMS over the release assets
+    cmds:
+      - go -C tools/devtool run . checksums --dir target/release-assets
 
   accept:l0:
     desc: CLI acceptance, L0 merge/tag gate
@@ -181,5 +178,4 @@ tasks:
       - task: docs:react:verify
       - task: accept:full
       - go -C tools/devtool run . check-runtime-defaults
-      - go -C tools/devtool run . migration-audit --require-complete
-      - echo "Release packaging is manual - run task package:release (no GitHub upload, no tag)."
+      - echo "Release packaging is manual - run task package:windows / package:archives / checksums (no GitHub upload, no tag)."

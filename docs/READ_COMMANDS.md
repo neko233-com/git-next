@@ -5,7 +5,7 @@ Archived fixture descriptions below explain historical receipts. Current command
 > Python CLI suites referenced below are retired historical sources; they refuse direct execution. The current merge/release CLI gate is [`go -C tools/devtool run . cli-accept`](GIT_NEXT_ACCEPTANCE.md). Historical counts keep their original scope and identity.
 
 
-The primary product uses the complete source-built native Git compatibility core for diff, show, history and status. It does not dispatch these commands to installed official Git. Current acceptance is recorded in [delivery status](DELIVERY_STATUS.md). The Gitoxide implementation details below describe the separate historical Rust preview, not limitations of the primary native product.
+The primary product uses the complete source-built native Git compatibility core for diff, show, history and status. It does not dispatch these commands to installed official Git. Current acceptance is recorded in delivery status. The Gitoxide implementation details below describe the separate historical Rust preview, not limitations of the primary native product.
 
 ## Historical Rust preview
 

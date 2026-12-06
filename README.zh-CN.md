@@ -39,8 +39,8 @@ git update check
 
 `git --version` 标识 git-next 及其兼容基线。常规 Git 命令使用 Go 引擎；用户配置的 hook、filter 与 helper 保持原 Git 行为。[兼容性](docs/COMPATIBILITY.md) · [默认值](docs/DEFAULTS.md) · [安装](docs/INSTALLATION.md)。
 
-## 历史 native 流水线
+## legacy 已清仓
 
-native C 引擎、自有 MSYS 运行时、四个 MSI 矩阵与五平台归档仅作为历史工具与证据保留，不再是 Windows 发布路径，禁止重新发布。`docs/DELIVERY_STATUS.json` 与 `docs/benchmarks/` 描述的是 tags 和 Release 已不存在的旧产物。
+原 native C 引擎、自有 MSYS 运行时、git-terminal、GCM 凭据器、takeover/更新脚本与四 MSI 矩阵已全部删除，只存在于 Git 历史，禁止复活或重新发布。现在仓库里只有纯 Go 命令行、门禁与打包工具。
 
-native core 为 GPL-2.0-only，依赖许可证与对应源码包照旧交付。[源码/许可证交付](docs/CORRESPONDING_SOURCES.md)。
+`docs/benchmarks/` 保留 `docs/WHY-GIT-NEXT.md` 引用的历史实测数据。

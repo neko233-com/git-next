@@ -2,9 +2,9 @@
 
 ## Requirement: 默认值只写在一处
 
-默认值唯一来源是 `packaging/runtime-defaults/gitconfig`。三处消费者必须由它渲染或与它逐字比对：
-载荷配置（`assemble-native-windows`）、迁移覆盖（`packaging/windows/Takeover.Core.psm1`，因语言限制
-保存字面量，漂移即失败）、证据复用校验（`native-msi-evidence`）。持有副本是非法的。
+默认值唯一来源是 `packaging/runtime-defaults/gitconfig`。消费者（`install-runtime-defaults`、
+`docs/DEFAULTS.md` 的逐项说明、`check-runtime-defaults` 的行为取证）必须从它渲染或与它逐字比对，
+持有副本是非法的。旧 native 载荷/迁移字面量/证据复用三个消费者随 legacy 栈一并废弃。
 
 ## Requirement: 每项默认值有实测依据并被验证生效
 

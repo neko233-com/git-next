@@ -17,7 +17,13 @@ type result struct {
 }
 
 func runProcess(ctx context.Context, cwd string, environment []string, input []byte, program string, args ...string) (result, error) {
-	cmd := exec.CommandContext(ctx, program, args...)
+	return runCommand(ctx, cwd, environment, input, exec.CommandContext(ctx, program, args...))
+}
+
+// runCommand executes an already-configured command. Callers that must control
+// the raw Windows command line (msiexec property quoting) build the exec.Cmd and
+// hand it here so job-object, deadline and output handling stay identical.
+func runCommand(ctx context.Context, cwd string, environment []string, input []byte, cmd *exec.Cmd) (result, error) {
 	cmd.Dir = cwd
 	if environment != nil {
 		cmd.Env = environment
@@ -47,7 +53,7 @@ func runProcess(ctx context.Context, cwd string, environment []string, input []b
 		if cmd.ProcessState != nil {
 			r.code = cmd.ProcessState.ExitCode()
 		}
-		return r, fmt.Errorf("command %s exceeded its execution context: %w", filepathBase(program), contextErr)
+		return r, fmt.Errorf("command %s exceeded its execution context: %w", filepathBase(cmd.Path), contextErr)
 	}
 	if e != nil {
 		r.code = 1

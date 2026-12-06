@@ -138,8 +138,10 @@ func packageWindows(a *app, o options) error {
 		"UpgradeCode": cliMSIUpgradeCode,
 		"Platform":    platform,
 		"ExePath":     binary,
+		"LicenseRtf":  a.path("packaging/windows/License.rtf"),
 	}
 	args := []string{"build", wxs, "-arch", "x64", "-pdbtype", "none",
+		"-ext", "WixToolset.UI.wixext",
 		"-intermediatefolder", filepath.Join(stage, "obj"), "-o", filepath.Join(stage, ids.Asset)}
 	keys := make([]string, 0, len(defines))
 	for key := range defines {

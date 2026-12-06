@@ -25,7 +25,11 @@ func prepareProcess(cmd *exec.Cmd) (func(), error) {
 		return nil, e
 	}
 	// A suspended start prevents a forwarding loop from spawning before assignment.
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_SUSPENDED}
+	line := ""
+	if cmd.SysProcAttr != nil {
+		line = cmd.SysProcAttr.CmdLine
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_SUSPENDED, CmdLine: line}
 	processJobs.Store(cmd, job)
 	cmd.Cancel = func() error { return windows.TerminateJobObject(job, 1) }
 	return func() { processJobs.Delete(cmd); windows.TerminateJobObject(job, 1); windows.CloseHandle(job) }, nil

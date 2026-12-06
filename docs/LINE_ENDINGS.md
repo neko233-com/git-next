@@ -3,7 +3,7 @@
 > Python CLI suites referenced below are retired historical sources; they refuse direct execution. The current merge/release CLI gate is [git-next-accept](GIT_NEXT_ACCEPTANCE.md). Historical counts keep their original scope and identity.
 
 
-The primary native core integrates shared LF defaults, new-repository/clone configuration, policy-file creation, the eol command and canonical filtered-content comparison after stat/size mismatches. Current Windows x64, Linux x64 and emulated Linux ARM64 native-core checks pass. macOS evidence covers compilation, Mach-O packaging and shell/static checks without executing the product. See [delivery status](DELIVERY_STATUS.md) for the final combined gate. Earlier preview checkpoints below retain their original identities.
+The primary native core integrates shared LF defaults, new-repository/clone configuration, policy-file creation, the eol command and canonical filtered-content comparison after stat/size mismatches. Current Windows x64, Linux x64 and emulated Linux ARM64 native-core checks pass. macOS evidence covers compilation, Mach-O packaging and shell/static checks without executing the product. See delivery status for the final combined gate. Earlier preview checkpoints below retain their original identities.
 
 ## Defaults
 

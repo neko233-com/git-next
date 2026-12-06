@@ -2,10 +2,10 @@
 
 ## Requirement: 发布物与校验
 
-`task package:release` 用 CGO_ENABLED=0 生成本地归档与 SHA256SUMS。Windows 发布物只有一个未签名
-per-machine MSI。哈希一致不等于发布者签名。校验和资产必须保留"未执行安装生命周期"的事实，
-不得把打包检查冒充真实安装。`--package-validation-policy` 记录的授权只允许把
-`msi-user`/`msi-machine` 标为 `waived`；未知豁免项、缺少明确用户授权、探针失败一律拒绝发布。
+Windows 发布物只有一个未签名 per-machine MSI（`task package:windows`），POSIX 发布物是四个
+纯 Go tar.gz（`task package:archives`，`bin/git` 布局）。`task checksums` 生成 SHA256SUMS。
+哈希一致不等于发布者签名；回执必须保留"未执行安装生命周期"的事实，不得把打包检查冒充真实安装。
+真实安装/修复/升级/卸载由 `msi-lifecycle` 与 UAC 提权矩阵单独验收并留存日志。
 
 ## Requirement: 一键下载（GitHub + 镜像加速 + 测速）
 
@@ -27,5 +27,5 @@ per-machine MSI。哈希一致不等于发布者签名。校验和资产必须�
 
 禁止 GitHub Actions 打包与把 CI 状态当发布闸门；格式化、vet、CGO=0 测试、打包、校验和全部本机运行。
 使用 Conventional Commits + `Assisted-by:` 尾注；禁止 force push、amend、squash 和自动 sign-off。
-禁止逐特性增量版本；完成完整需求范围并逐条验证后创建整合标签与包版本。Windows 只发布一个未签名
-machine MSI，不发布 user MSI、ARM64 MSI 或完整运行时安装包。
+禁止逐特性增量版本；完成完整需求范围并逐条验证后创建整合标签与包版本。同一时刻只保留一个当前
+Release：新整合版本发布后删除旧 tag 与旧 Release。Windows 只发布一个未签名 machine MSI。

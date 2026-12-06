@@ -4,6 +4,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -174,16 +175,6 @@ func (d defaults) resources() (string, error) {
 	}
 	return b.String(), nil
 }
-func (d defaults) powershell() string {
-	var b strings.Builder
-	for _, section := range d.sections {
-		b.WriteString("[" + section + "]`n")
-		for _, line := range d.bodies[section] {
-			b.WriteString(strings.ReplaceAll(line, "\t", "`t") + "`n")
-		}
-	}
-	return b.String()
-}
 
 type check struct {
 	Name    string `json:"name"`
@@ -197,11 +188,7 @@ func agreement(a *app) (defaults, []check, error) {
 	if e != nil {
 		return d, nil, e
 	}
-	text, e := read(a.path("packaging/windows/Takeover.Core.psm1"))
-	if e != nil {
-		return d, nil, e
-	}
-	checks := []check{{Name: "fragment-duplicate-keys", OK: true, Detail: fmt.Sprintf("%d defaults", len(d.entries))}, {Name: "migration-literal-matches-fragment", OK: strings.Contains(text, `"`+d.powershell()+`"`), Detail: "PowerShell literal equals authoritative fragment"}, {Name: "fragment-renders", OK: strings.HasPrefix(d.core(), "\tautocrlf = input\n") && strings.HasPrefix(d.tail(), "[gc]"), Detail: "core and remaining sections render from one fragment"}}
+	checks := []check{{Name: "fragment-duplicate-keys", OK: true, Detail: fmt.Sprintf("%d defaults", len(d.entries))}, {Name: "fragment-renders", OK: strings.HasPrefix(d.core(), "\tautocrlf = input\n") && strings.HasPrefix(d.tail(), "[gc]"), Detail: "core and remaining sections render from one fragment"}}
 	var bad []string
 	for _, entry := range d.entries {
 		if e := validateDefaultValue(entry); e != nil {
@@ -226,8 +213,6 @@ func init() {
 			_, e = fmt.Fprint(a.out, d.core())
 		case "tail":
 			_, e = fmt.Fprint(a.out, d.tail())
-		case "powershell":
-			_, e = fmt.Fprint(a.out, d.powershell())
 		case "resources":
 			var text string
 			text, e = d.resources()
@@ -782,12 +767,25 @@ func defaultBehavior(a *app, git string, d defaults) ([]check, error) {
 			return nil, e
 		}
 		var leftover []uint32
+		var foreign []uint32
+		probed := strings.ToLower(git)
+		if resolved, err := exec.LookPath(git); err == nil {
+			probed = strings.ToLower(resolved)
+		}
 		for _, p := range after {
-			if !known[p.PID] {
+			if known[p.PID] {
+				continue
+			}
+			// Only processes of the probed binary are leaks; unrelated git-family
+			// processes from other tools are reported separately and never failed.
+			if strings.ToLower(p.Path) == probed {
 				leftover = append(leftover, p.PID)
+			} else {
+				foreign = append(foreign, p.PID)
 			}
 		}
-		add("no-process-left-behind", len(leftover) == 0, fmt.Sprintf("new Git processes after three repositories: %v", leftover))
+		add("no-process-left-behind", len(leftover) == 0,
+			fmt.Sprintf("probed-binary processes left after three repositories: %v (foreign git-family processes ignored: %v)", leftover, foreign))
 	}
 	sort.Slice(checks, func(i, j int) bool { return checks[i].Name < checks[j].Name })
 	return checks, nil

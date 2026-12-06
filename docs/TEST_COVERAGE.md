@@ -36,7 +36,7 @@ SHA-256 的 stash 存储曾因十六进制缓冲区缺少 NUL 结束符空间触
 | 游戏资产/LFS | go -C tools/devtool run . native-game-project-acceptance 与 go -C tools/devtool run . native-integrations-acceptance：自带过滤器、模板、游戏配置、失败路径与签名 |
 | 登录迁移 | 隔离 DPAPI fixture；Docker 生成 HTTPS/SSH 私有仓库账号，校验旧数据/认证失败保护；不读取个人密码 |
 | 安装与更新 | Windows x64 两种 MSI 范围实际完成安装/修复/升级/注入失败回滚/拒绝降级/卸载：用户级 27 项、机器级 25 项；复用须绑定相同不可变输入。ARM64 两种 MSI 仅编译、表和静态检查，未作硬件生命周期验收 |
-| Bootstrap | bootstrap_acceptance.ps1 对真实 MSI 的版本读取只允许一个字符串；特殊进程名 `[`、`?` 必须按字面量检测 |
+| Bootstrap | bootstrap_acceptance.ps1 对真实 MSI 的版本读取只允许一个字符串；特殊进程名 ``、`?` 必须按字面量检测 |
 | 原生终端 | 历史证据保留原 Rust/ConPTY 与桌面范围及失败；当时用户明确豁免 `terminal-rust-contracts`、`terminal-native-desktop` 两个历史专项 lane（历史 lane 名），单列 waived，不计作通过；当前终端源码为 Go + MyGo |
 | 平台 | Windows x64 执行运行契约；Linux x64 与模拟 ARM64 各 52 场景及两路 owned Git/P4 入口；真实 macOS ARM64 51 场景及两路入口，另有独立包/Mach-O/shell 检查。Windows ARM64 仅交叉编译/PE/包静态检查，Darwin CPU affinity 约束不支持 |
 | 性能 | 独立批次覆盖 1k/10k/100k 文件和本地 HTTPS；配对次数、实际耗时和每轮输出校验写入报告。不得并发基准造成资源争抢后宣称性能提升 |
@@ -52,4 +52,4 @@ go -C tools/devtool run . native-common-cli-acceptance <git-next/bin/git.exe> --
 go -C tools/devtool run . native-common-cli-acceptance <git-next/bin/git.exe> --reference <reference-git.exe> --case stash_untracked --output <new-result.json>
 ```
 
-当前状态见 [交付清单](DELIVERY_STATUS.md)，历史大样本性能见 [性能说明](PERFORMANCE.md)。正式发布必须所有未豁免的本地门禁通过，明确授权的豁免与失败历史单列，且只有一次综合版本发布。
+当前状态见 [交付清单，历史大样本性能见 [性能说明](PERFORMANCE.md)。正式发布必须所有未豁免的本地门禁通过，明确授权的豁免与失败历史单列，且只有一次综合版本发布。

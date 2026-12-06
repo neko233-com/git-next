@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -13,120 +14,9 @@ import (
 )
 
 func init() {
-	register("repair-windows-entry-points", "Restore verified Windows payload entries and remove self registrations", "root payload expected-sha256 plan? report", repairWindowsEntries)
 	register("msi-lifecycle", "Exercise install/repair/upgrade/remove in a new isolated root", "package work receipt previous version skip-upgrade? natural-folder? install-dir plan? isolated-machine?", msiLifecycle)
-	register("verify-windows-bridge-guard", "Prove self/cycle forwarding guards inside a bounded Windows job", "bridge json", verifyWindowsBridge)
 }
 
-type bridgeRegistration struct{ hive, path, bridge, platform, relative, root string }
-
-func repairWindowsEntries(a *app, o options) error {
-	if runtime.GOOS != "windows" {
-		return fmt.Errorf("Windows entry-point repair requires Windows")
-	}
-	root := o.get("root")
-	if root == "" {
-		root = recordedInstallRoot("windows-x64")
-	}
-	if root == "" {
-		root = filepath.Join(os.Getenv("ProgramFiles"), "Git")
-	}
-	root, e := absolute(root)
-	if e != nil {
-		return e
-	}
-	payload := o.value("payload", filepath.Join(root, "runtime/cmd/git.exe"))
-	payload, e = absolute(payload)
-	if e != nil {
-		return e
-	}
-	report := record{"ok": false, "install_root": root, "payload": payload, "replaced": []record{}, "removed_registrations": []record{}, "problems": []string{}}
-	var problems []string
-	var replaced, removed []record
-	finish := func() error {
-		report["problems"] = problems
-		report["replaced"] = replaced
-		report["removed_registrations"] = removed
-		report["ok"] = len(problems) == 0
-		if o.get("report") != "" {
-			if e := writeJSON(o.get("report"), report); e != nil {
-				return e
-			}
-		}
-		if e := a.json(report); e != nil {
-			return e
-		}
-		if len(problems) > 0 {
-			return fmt.Errorf("entry-point repair has %d problem(s)", len(problems))
-		}
-		return nil
-	}
-	hash, e := digest(payload)
-	if e != nil {
-		problems = append(problems, "payload is missing or unreadable")
-		return finish()
-	}
-	report["payload_sha256"] = hash
-	if o.get("expected-sha256") != "" && strings.ToLower(o.get("expected-sha256")) != hash {
-		problems = append(problems, "payload digest does not match --expected-sha256")
-		return finish()
-	}
-	for _, rel := range []string{"cmd/git.exe", "bin/git.exe"} {
-		entry := filepath.Join(root, rel)
-		before, e := digest(entry)
-		if e != nil {
-			problems = append(problems, "entry point is missing or unreadable: "+entry)
-			continue
-		}
-		if before == hash {
-			continue
-		}
-		after := "planned"
-		if !o.yes("plan") {
-			if e = copyFile(payload, entry); e != nil {
-				problems = append(problems, "cannot replace entry; stop running Git processes first: "+entry)
-				continue
-			}
-			actual, e := digest(entry)
-			if e != nil || actual != hash {
-				problems = append(problems, "entry still differs after copy: "+entry)
-				continue
-			}
-			after = hash
-		}
-		replaced = append(replaced, record{"path": entry, "before": before, "after": after})
-	}
-	registrations, e := listBridgeRegistrations()
-	if e != nil {
-		return e
-	}
-	report["bridges_scanned"] = len(registrations)
-	for _, r := range registrations {
-		platformRoot := r.root
-		if platformRoot == "" {
-			platformRoot = root
-		}
-		target, e := absolute(filepath.Join(platformRoot, r.relative))
-		if e != nil {
-			return e
-		}
-		bridge, e := absolute(r.bridge)
-		if e != nil {
-			return e
-		}
-		if !strings.EqualFold(target, bridge) {
-			continue
-		}
-		if !o.yes("plan") {
-			if e = removeBridgeRegistration(r); e != nil {
-				problems = append(problems, "cannot delete self registration: "+r.hive+" "+r.bridge)
-				continue
-			}
-		}
-		removed = append(removed, record{"hive": r.hive, "bridge": r.bridge, "relative": r.relative, "target": target})
-	}
-	return finish()
-}
 func msiProperties(packagePath string) (map[string]string, error) {
 	db, e := openMSI(packagePath)
 	if e != nil {
@@ -171,23 +61,33 @@ func countFiles(root string) int {
 	})
 	return n
 }
+
+// installedState inspects a completed installation. The post-legacy payload is
+// exactly one binary, <root>\bin\git.exe, so the version probe reads it directly
+// and there are no cmd shim or MSI worker leftovers to look for.
 func installedState(a *app, root string) record {
-	cmd := filepath.Join(root, "cmd/git.exe")
+	bin := filepath.Join(root, "bin/git.exe")
 	size := int64(0)
-	if st, e := os.Stat(cmd); e == nil {
+	if st, e := os.Stat(bin); e == nil {
 		size = st.Size()
 	}
-	version := ""
+	version, implementation := "", ""
 	if size > 0 {
 		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-		r, e := runProcess(ctx, a.root, nil, nil, cmd, "--version")
+		r, e := runProcess(ctx, a.root, nil, nil, bin, "version", "--json")
 		cancel()
 		if e == nil && r.code == 0 {
-			version = strings.TrimSpace(string(r.stdout))
+			var reported struct {
+				Version        string `json:"version"`
+				Implementation string `json:"implementation"`
+			}
+			if json.Unmarshal(r.stdout, &reported) == nil {
+				version, implementation = reported.Version, reported.Implementation
+			}
 		}
 	}
 	entries, _ := uninstallEntries("git-next")
-	return record{"install_dir": root, "files": countFiles(root), "cmd_git_exists": size > 0, "cmd_git_bytes": size, "cmd_git_is_payload": size > 1000000, "bin_git_exists": exists(filepath.Join(root, "bin/git.exe")), "msi_worker_exists": exists(filepath.Join(root, "updater/msi-worker.exe")), "reported_version": version, "arp_entries": entries, "arp_count": len(entries)}
+	return record{"install_dir": root, "files": countFiles(root), "bin_git_exists": size > 0, "bin_git_bytes": size, "payload_is_single_binary": size > 1000000 && countFiles(root) == 1, "reported_version": version, "reported_implementation": implementation, "arp_entries": entries, "arp_count": len(entries)}
 }
 func isolatedLifecyclePaths(work, install, programFiles string, machine, natural, isolated bool) error {
 	if !filepath.IsAbs(work) || !filepath.IsAbs(install) {
@@ -297,7 +197,16 @@ func msiLifecycle(a *app, o options) error {
 	if e = os.Mkdir(logs, 0700); e != nil {
 		return e
 	}
-	env := cleanEnvironment(home)
+	// msiexec is machine-level: its client must see the real USERPROFILE/APPDATA/
+	// PROGRAMDATA or the Windows Installer transaction hangs before it starts.
+	// Only GIT_* is stripped so tests cannot leak author/committer identity.
+	var msiEnv []string
+	for _, item := range os.Environ() {
+		if key, _, _ := strings.Cut(item, "="); strings.HasPrefix(strings.ToUpper(key), "GIT_") {
+			continue
+		}
+		msiEnv = append(msiEnv, item)
+	}
 	var steps []record
 	defer func() {
 		report["steps"] = steps
@@ -311,7 +220,7 @@ func msiLifecycle(a *app, o options) error {
 		args = append(args, "/qn", "/norestart", "REBOOT=ReallySuppress", "MSIRESTARTMANAGERCONTROL=Disable", "/l*v", log)
 		started := time.Now()
 		ctx, cancel := context.WithTimeout(context.Background(), time.Hour)
-		r, e := runProcess(ctx, a.root, env, nil, filepath.Join(os.Getenv("SystemRoot"), "System32/msiexec.exe"), args...)
+		r, e := runMSI(ctx, a.root, msiEnv, args)
 		cancel()
 		row := record{"step": name, "result": record{"command": args, "exit_code": r.code, "seconds": time.Since(started).Seconds(), "log": log}}
 		if checks != nil {
@@ -332,21 +241,25 @@ func msiLifecycle(a *app, o options) error {
 	installArgs := func(packageName string) []string {
 		args := []string{"/i", packageName}
 		if !o.yes("natural-folder") {
-			args = append(args, "INSTALLFOLDER="+install)
+			// msiexec splits the raw command line itself: a property whose value
+			// holds spaces must be written as NAME="path", never "NAME=path"
+			// (the latter is rejected with 1639 and, without a console, waits
+			// forever on a modal error box).
+			args = append(args, `INSTALLFOLDER="`+install+`"`)
 		}
-		return append(args, "REPLACEGIT=1")
+		return args
 	}
 	var installed record
 	if e = step("1-install", installArgs(packagePath), func() record {
 		installed = installedState(a, install)
 		report["installed"] = installed
-		return record{"cmd_git_is_payload": truth(installed, "cmd_git_is_payload"), "bin_git_exists": truth(installed, "bin_git_exists"), "msi_worker_exists": truth(installed, "msi_worker_exists"), "reported_version_matches": strings.Contains(stringValue(installed, "reported_version"), version), "package_product_registered": object(installed, "arp_entries")[code] != nil}
+		return record{"payload_is_single_binary": truth(installed, "payload_is_single_binary"), "bin_git_exists": truth(installed, "bin_git_exists"), "reported_implementation_is_go": stringValue(installed, "reported_implementation") == "go", "reported_version_matches": strings.Contains(stringValue(installed, "reported_version"), version), "package_product_registered": object(installed, "arp_entries")[code] != nil}
 	}); e != nil {
 		return e
 	}
 	if e = step("2-repair", []string{"/famus", code}, func() record {
 		now := installedState(a, install)
-		return record{"cmd_git_is_payload": truth(now, "cmd_git_is_payload"), "files_unchanged": equalJSON(now["files"], installed["files"])}
+		return record{"payload_is_single_binary": truth(now, "payload_is_single_binary"), "files_unchanged": equalJSON(now["files"], installed["files"])}
 	}); e != nil {
 		return e
 	}
@@ -367,7 +280,7 @@ func msiLifecycle(a *app, o options) error {
 		if e = step("3c-upgrade", installArgs(packagePath), func() record {
 			now := installedState(a, install)
 			report["after_upgrade"] = now
-			return record{"upgraded_product_registered": object(now, "arp_entries")[code] != nil, "previous_product_removed": object(now, "arp_entries")[previousCode] == nil, "reported_version_matches": strings.Contains(stringValue(now, "reported_version"), version), "cmd_git_is_payload": truth(now, "cmd_git_is_payload")}
+			return record{"upgraded_product_registered": object(now, "arp_entries")[code] != nil, "previous_product_removed": object(now, "arp_entries")[previousCode] == nil, "reported_version_matches": strings.Contains(stringValue(now, "reported_version"), version), "payload_is_single_binary": truth(now, "payload_is_single_binary")}
 		}); e != nil {
 			return e
 		}
@@ -375,7 +288,7 @@ func msiLifecycle(a *app, o options) error {
 	if e = step("4-uninstall", []string{"/x", code}, func() record {
 		entries, _ := uninstallEntries("git-next")
 		report["after_uninstall"] = record{"install_dir_exists": exists(install), "files_left": countFiles(install), "arp_entries": entries}
-		return record{"entry_points_removed": !exists(filepath.Join(install, "cmd/git.exe")) && !exists(filepath.Join(install, "bin/git.exe")), "arp_entry_removed": entries[code] == nil}
+		return record{"entry_points_removed": !exists(filepath.Join(install, "bin/git.exe")), "arp_entry_removed": entries[code] == nil}
 	}); e != nil {
 		return e
 	}
@@ -394,10 +307,4 @@ func unoccupiedMSIFamily(upgrade string, query func(string) ([]string, error)) e
 		return fmt.Errorf("MSI upgrade family is already registered; use a disposable Windows environment")
 	}
 	return nil
-}
-func verifyWindowsBridge(a *app, o options) error {
-	if e := o.require("bridge"); e != nil {
-		return e
-	}
-	return verifyBridgeScenarios(a, o)
 }

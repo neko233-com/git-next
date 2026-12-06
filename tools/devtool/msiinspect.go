@@ -34,10 +34,12 @@ func inspectMSI(a *app, o options) error {
 			fmt.Fprintf(a.out, "%-20s %s\n", key, value)
 		}
 	}
-	for _, table := range []string{"File", "Component", "Directory", "Registry", "Shortcut", "CustomAction", "InstallExecuteSequence"} {
+	for _, table := range []string{"File", "Component", "Directory", "Registry", "Shortcut", "CustomAction", "InstallExecuteSequence", "Dialog", "Control", "ControlEvent", "InstallUISequence"} {
 		rows, e := queryMSI(database, "SELECT * FROM `"+table+"`")
 		if e != nil {
-			return e
+			// Absent optional tables (e.g. no UI, no shortcuts) simply have zero rows.
+			fmt.Fprintf(a.out, "%s=0 ", table)
+			continue
 		}
 		fmt.Fprintf(a.out, "%s=%d ", table, len(rows))
 	}

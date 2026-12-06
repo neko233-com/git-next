@@ -217,3 +217,16 @@ func newDestination(p string) (string, error) {
 	}
 	return p, nil
 }
+
+func requireHash(path string, want any) error {
+	hash, e := digest(path)
+	if e != nil {
+		return e
+	}
+	if hash != want {
+		return fmt.Errorf("immutable input differs: %s", path)
+	}
+	return nil
+}
+
+func rec(v any) record { r, _ := v.(map[string]any); return r }

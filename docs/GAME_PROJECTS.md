@@ -8,7 +8,7 @@ Existing repositories keep their hooks and configuration. If a repository has ne
 
 Track Assets, ProjectSettings, Packages and required .meta files. Ignore generated Library, Temp, Obj, Logs and UserSettings directories. Keep text scenes, prefabs, C# and metadata as LF; use text=auto for .asset because that extension can contain binary data. Do not force every .asset to text or to LFS.
 
-The [Unity ignore profile](game-profiles/unity.gitignore) and [attribute profile](game-profiles/unity.gitattributes) are explicit starting points. Merge their rules with existing policies after review. Installation never rewrites an existing game repository or replaces its policy files.
+The Unity ignore profile and attribute profile are explicit starting points. Merge their rules with existing policies after review. Installation never rewrites an existing game repository or replaces its policy files.
 
 ~~~sh
 git init
@@ -23,7 +23,7 @@ LFS tracking is a deliberate project policy. Small text and Unity YAML remain di
 
 Keep Source, Config, the .uproject and required project build configuration. Exclude generated Binaries, DerivedDataCache, Intermediate and Saved data. The profile does not discard the project's Build source/configuration directory.
 
-Use LFS for .uasset/.umap and lockable attributes for assets that cannot be merged. [Unreal profiles](game-profiles/unreal.gitattributes) include these explicit rules.
+Use LFS for .uasset/.umap and lockable attributes for assets that cannot be merged. Unreal profiles include these explicit rules.
 
 ~~~sh
 git lfs track --lockable '*.uasset' '*.umap'
@@ -72,6 +72,6 @@ In the [Windows resource fixtures](benchmarks/native-game-resources-20261025.jso
 
 For example, a project that values transfer throughput over the default budget can explicitly use `git -C UnityA config --local lfs.concurrenttransfers 4`. This changes that repository only. Plan concurrent editor/build/VCS activity across projects; the product does not impose a machine-wide memory limit on arbitrary callers.
 
-Acceptance uses generated repositories/accounts: Unity YAML/.meta and binary bytes, CRLF-only saves and genuine edits, large asset push/clone/checkout, cache corruption, transfer failure before refs, lock/unlock/conflicts, existing hooks and deep/Unicode paths. The [delivery ledger](DELIVERY_STATUS.md) distinguishes implemented behavior from completed final-byte checks.
+Acceptance uses generated repositories/accounts: Unity YAML/.meta and binary bytes, CRLF-only saves and genuine edits, large asset push/clone/checkout, cache corruption, transfer failure before refs, lock/unlock/conflicts, existing hooks and deep/Unicode paths. The delivery ledger distinguishes implemented behavior from completed final-byte checks.
 
 The Go tools `native-game-multirepo-acceptance`, `native-game-lfs-stream-acceptance`, `benchmark-game-resources` and `benchmark-game-lfs-resources` retain their actual fixture sizes, input hashes, failure cases and measurement scope. The LFS service streams object bodies to disk through fixed buffers. Windows resource benchmarks measure kernel job peak committed memory across the owned process tree, not just the entry process and not RSS. These fixtures do not claim real Unity/Unreal Editor acceptance or absolute stability.

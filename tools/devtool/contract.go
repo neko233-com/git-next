@@ -92,10 +92,7 @@ func verifyRepoContract(a *app, o options) error {
 		return e
 	}
 	add("defaults-fragment-exists", exists(a.path("packaging/runtime-defaults/gitconfig")), "authoritative defaults fragment")
-	add("migration-literal-rendered", strings.Contains(text("packaging/windows/Takeover.Core.psm1"), `"`+d.powershell()+`"`), "migration literal matches rendering")
-	assembly := text("tools/devtool/packaging_assemble.go")
-	add("payload-config-rendered", strings.Contains(assembly, "d.core()") && strings.Contains(assembly, "d.tail()"), "native payload consumes the authoritative fragment")
-	add("evidence-check-rendered", strings.Contains(text("tools/devtool/evidence.go"), "readDefaults(a.root)") && (strings.Contains(text("tools/devtool/evidence.go"), "d.core()+d.tail()") || strings.Contains(text("tools/devtool/evidence.go"), "d.core() + d.tail()")), "native evidence renders defaults")
+	add("legacy-native-tree-absent", !exists(a.path("native-core")) && !exists(a.path("docker")) && !exists(a.path("tests")) && !exists(a.path("tools/git-p4")) && !exists(a.path("packaging/windows/Takeover.Core.psm1")), "native C/MSYS/terminal/takeover-era code stays deleted")
 	var missing []string
 	document := text("docs/DEFAULTS.md")
 	for _, entry := range d.entries {
@@ -105,23 +102,12 @@ func verifyRepoContract(a *app, o options) error {
 	}
 	add("defaults-documented", len(missing) == 0, strings.Join(missing, ", "))
 	add("defaults-skip-not-silent", strings.Contains(text("AGENTS.md"), "禁止静默跳过或假通过") && strings.Contains(document, "explicit `skip`") && strings.Contains(text("tools/devtool/defaults_resource.go"), "Skipped: true"), "capability-scoped probes record explicit skips, never silent passes")
-	bridge := text("native-core/launcher/windows-bridge.c")
-	add("bridge-compares-file-identity", strings.Contains(bridge, "GetFileInformationByHandle"), "volume serial and file index")
-	add("bridge-limits-forwarding-depth", strings.Contains(bridge, "DEPTH_LIMIT"), "bounded bridge forwarding")
-	memory := text("native-core/launcher/freestanding-memory.c")
-	helperPresent := true
-	for _, token := range []string{"void *memcpy(", "void *memset(", "void *memmove(", "int memcmp(", "#pragma function(memcpy)", "GN_NOOPT"} {
-		helperPresent = helperPresent && strings.Contains(memory, token)
-	}
-	add("bridge-provides-freestanding-memory", helperPresent, "helpers remain optimization-off to prevent self recursion")
-	builder := text("tools/devtool/build_bridge.go")
-	add("bridge-keeps-full-o2", strings.Contains(builder, `"O2"`) && strings.Contains(builder, `"ob1_workaround": false`) && strings.Contains(builder, `"/NODEFAULTLIB"`), "full /O2 with CRT-free memory support")
-	add("packager-requires-rebuilt-bridge", strings.Contains(builder, "memory_source_sha256") && strings.Contains(assembly, "memory_source_sha256") && strings.Contains(assembly, "freestanding-memory.c") && strings.Contains(assembly, "bridgeImportsMatch"), "stale bridge receipts and foreign imports are refused")
 	watch := text("tools/devtool/watchdog.go") + text("tools/devtool/watchdog_windows.go")
 	add("watchdog-has-ceiling", strings.Contains(watch, `"limit"`) && strings.Contains(watch, "PROCESS_TERMINATE"), "Go supervisor enforces a process ceiling")
 	add("watchdog-reaps-daemons", strings.Contains(watch, `"daemons"`), "Go supervisor reclaims orphan daemons")
-	container := text("docker/tests/run.sh")
-	add("containers-have-pids-limit", strings.Contains(container, "--pids-limit") && strings.Contains(container, "--memory"), "container process/memory bounds")
+	acceptSource := text("tools/devtool/cli_accept.go")
+	proc := text("tools/devtool/process.go") + text("tools/devtool/process_windows.go")
+	add("acceptance-harness-bounded", strings.Contains(acceptSource, "context.WithTimeout") && strings.Contains(proc, "JOB_OBJECT_LIMIT_ACTIVE_PROCESS") && strings.Contains(proc, "JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE") && strings.Contains(proc, "WaitDelay"), "hard deadlines, bounded job objects and child reaping")
 	var absent, unlinked []string
 	index := text("docs/site/index.html")
 	for _, m := range manuals {
@@ -166,12 +152,23 @@ func verifyRepoContract(a *app, o options) error {
 	cliPacker := text("tools/devtool/packaging_cli_msi.go")
 	add("windows-msi-size-budget", strings.Contains(cliPacker, "cliMSIBudget") && strings.Contains(cliPacker, "checkCompiledCLIMSI"), "lean MSI is budgeted and re-read")
 	add("windows-msi-task", strings.Contains(text("Taskfile.yml"), "package:windows"), "single Windows packaging entry point")
-	_, userMSI := packageValidationCases["msi-user"]
-	_, machineMSI := packageValidationCases["msi-machine"]
-	add("package-policy-bounded", len(packageValidationCases) == 2 && userMSI && machineMSI, "explicit package policy can waive only the two MSI lifecycle rows")
-	_, packageProbes := commands["native-package-validation-probes"]
-	add("package-policy-probes-present", packageProbes, "compiled package, isolated migration and actual resource probes remain required")
-	add("package-policy-documented", strings.Contains(text("AGENTS.md"), "--package-validation-policy") && strings.Contains(text("docs/GO_TOOLING.md"), "installation_runtime_accepted: false"), "authorization, exact inputs, waived scope and rollback are documented")
+	_, msiInspect := commands["msi-inspect"]
+	_, msiLifecycle := commands["msi-lifecycle"]
+	add("msi-verification-tools", msiInspect && msiLifecycle, "MSI tables readable and full lifecycle exercised without installation side effects")
+	add("msi-packaging-command", strings.Contains(cliPacker, "packageWindows"), "single Go packaging command for the Windows deliverable")
+	license := text("packaging/windows/License.rtf")
+	parallel := "20 个以上 sub agent"
+	add("parallel-agent-workflow", strings.Contains(text("AGENTS.md"), parallel) &&
+		strings.Contains(text("openspec/project.md"), parallel) &&
+		strings.Contains(text("openspec/project.md"), "OpenSpec 是活文档"),
+		"parallel sub-agent workflow and living specs are written into the contract and the project brief")
+	add("msi-ui-experience", strings.Contains(cliRecipe, `UIRef Id="WixUI_Common"`) &&
+		strings.Contains(cliRecipe, `DialogRef Id="WelcomeEulaDlg"`) &&
+		strings.Contains(cliRecipe, `DialogRef Id="MaintenanceTypeDlg"`) &&
+		strings.Contains(cliRecipe, `WixUILicenseRtf`) &&
+		strings.Contains(cliPacker, "WixToolset.UI.wixext") &&
+		len(license) > 0,
+		"full WixUI wizard (welcome/license/verify/progress/finish + maintenance) through the pinned UI extension")
 	commit, e := a.run("git", "log", "-1", "--format=%B")
 	if e == nil && commit.code == 0 {
 		message := strings.TrimSpace(string(commit.stdout))
@@ -205,13 +202,10 @@ func verifyRepoContract(a *app, o options) error {
 	}
 	add("go-client-no-runtime-fallback", !strings.Contains(goSources, `exec.Command("git"`) && !strings.Contains(goSources, `exec.Command("ssh"`) && !strings.Contains(goSources, `LookPath("git"`) && !strings.Contains(goSources, `LookPath("ssh"`), "no system Git or SSH fallback")
 	add("go-client-locale-documents", strings.Contains(goSources, "go:embed locales/*.json") || strings.Contains(goSources, "go:embed"), "locales are embedded data documents")
-	_, fastPresent := commands["fast-verify"]
-	add("fast-verify-present", fastPresent, "Go artifact diagnostic")
 	_, acceptPresent := commands["cli-accept"]
-	acceptSource := text("tools/devtool/cli_accept.go")
 	add("go-accept-gate-present", acceptPresent && acceptSource != "", "Go cli-accept acceptance gate")
-	_, packageGoPresent := commands["package-go"]
-	add("package-go-command-present", packageGoPresent, "Go packaging command")
+	_, buildPresent := commands["build-go-client"]
+	add("go-build-command-present", buildPresent, "reproducible CGO-free client build")
 	add("taskfile-present", exists(a.path("Taskfile.yml")), "Taskfile.yml is the single daily entrypoint")
 	cgoSources := text("cmd/git-next/main.go")
 	for _, dir := range []string{"internal", "tools"} {
@@ -233,28 +227,14 @@ func verifyRepoContract(a *app, o options) error {
 	add("no-rust-implementation", len(artifacts) == 0, strings.Join(artifacts, ", "))
 	invocations := toolchainInvocations(a)
 	add("no-toolchain-invocations", len(invocations) == 0, strings.Join(invocations, "; "))
-	active := []string{}
-	paths, e := filepath.Glob(a.path("tests/*.py"))
-	if e != nil {
-		return e
-	}
-	for _, p := range paths {
-		name := filepath.Base(p)
-		if name != "acceptance.py" && !strings.HasSuffix(name, "_acceptance.py") {
-			continue
+	var python []string
+	if listed, listError := a.run("git", "ls-files", "*.py"); listError == nil && listed.code == 0 {
+		for _, name := range strings.Fields(strings.TrimSpace(string(listed.stdout))) {
+			python = append(python, name)
 		}
-		if strings.HasPrefix(name, "native_") || strings.HasPrefix(name, "terminal_") || strings.HasPrefix(name, "windows_") || strings.HasPrefix(name, "gcm_") {
-			continue
-		}
-		active = append(active, name)
 	}
-	add("git-next-no-python-cli-gate", !exists(a.path("tests/run_git_next_feature_suite.py")) && len(active) == 0, strings.Join(active, ", "))
+	add("no-python-sources", len(python) == 0, strings.Join(python, ", "))
 	add("git-next-accept-tiers", strings.Contains(acceptSource, `"l0"`) && strings.Contains(acceptSource, `"full"`) && strings.Contains(acceptSource, `"network"`), "l0/full/network")
-	archived, e := filepath.Glob(a.path("tests/legacy_cli/*.py"))
-	if e != nil {
-		return e
-	}
-	add("git-next-legacy-cli-removed", len(archived) == 0, "historical Python CLI suites exist only in Git history")
 	if o.yes("full") {
 		checks = append(checks, agreementChecks...)
 	}

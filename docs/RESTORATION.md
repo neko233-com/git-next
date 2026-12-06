@@ -3,7 +3,7 @@
 > Python CLI suites referenced below are retired historical sources; they refuse direct execution. The current merge/release CLI gate is [`go -C tools/devtool run . cli-accept`](GIT_NEXT_ACCEPTANCE.md). Historical counts keep their original scope and identity.
 
 
-The primary product uses the complete source-built native Git compatibility core for restore, reset and recovery. Current acceptance is recorded in [delivery status](DELIVERY_STATUS.md). The narrower implementation details and installation hashes below describe the separate historical Rust preview.
+The primary product uses the complete source-built native Git compatibility core for restore, reset and recovery. Current acceptance is recorded in delivery status. The narrower implementation details and installation hashes below describe the separate historical Rust preview.
 
 ## Historical Rust preview
 
