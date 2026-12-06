@@ -29,7 +29,7 @@ case "$(uname -s):$(uname -m)" in
   Darwin:arm64)  PLATFORM="macos-arm64" ;;
   *) printf 'supported targets: Linux x64/ARM64, macOS x64/ARM64\n' >&2; exit 1 ;;
 esac
-ASSET="git-next-0.1.0-go-${PLATFORM}.tar.gz"
+ASSET="" # derived from the resolved version below
 
 if [ "$UNINSTALL" = 1 ]; then
   rm -f "$PREFIX/bin/git" "$PREFIX/bin/git-next"
@@ -37,14 +37,19 @@ if [ "$UNINSTALL" = 1 ]; then
   exit 0
 fi
 
-# --- resolve version -------------------------------------------------------
+# --- resolve version: API, then release redirect, then fail clearly --------
 if [ "$VERSION" = "latest" ]; then
   if command -v curl >/dev/null; then
     VERSION=$(curl -fsSL --max-time 15 "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
       | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1) || true
+    if [ -z "$VERSION" ]; then
+      VERSION=$(curl -fsSI --max-time 12 "https://github.com/$REPO/releases/latest" 2>/dev/null \
+        | tr -d '\r' | sed -n 's#^[Ll]ocation: .*/tag/\(.*\)$#\1#p' | head -n1) || true
+    fi
   fi
-  [ -n "$VERSION" ] || { printf 'GitHub API unreachable; pass --version explicitly\n' >&2; exit 1; }
+  [ -n "$VERSION" ] || { printf 'cannot resolve the latest release; pass --version vX.Y.Z\n' >&2; exit 1; }
 fi
+ASSET="git-next-$(printf '%s' "$VERSION" | sed 's/^v//')-go-${PLATFORM}.tar.gz"
 printf 'git-next installer  version=%s  asset=%s\n' "$VERSION" "$ASSET"
 
 # --- mirror list: direct GitHub first, then public accelerators ------------

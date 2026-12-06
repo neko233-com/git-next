@@ -2,7 +2,7 @@
 # Downloads the per-machine MSI from GitHub Releases with mirror acceleration,
 # benchmarks each mirror, verifies SHA-256, and installs globally (per-machine).
 # Usage: iwr -useb https://raw.githubusercontent.com/neko233-com/git-next/main/install.ps1 | iex
-#        or: .\install.ps1 [-Version v0.1.0] [-Mirror <url-prefix>] [-Uninstall] [-SkipInstall]
+#        or: .\install.ps1 [-Version v0.2.0] [-Mirror <url-prefix>] [-Uninstall] [-SkipInstall]
 param(
     [string]$Version = "latest",
     [string]$Mirror = "",
@@ -11,7 +11,14 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $Repo = "neko233-com/git-next"
-$Asset = "git-next-0.1.0-go-windows-x64.msi"
+# Used only when both the API and the release redirect are unreachable. Bump it
+# with every integrated release; -Version always wins.
+$FallbackVersion = "v0.2.0"
+$InstallRoot = Join-Path $env:ProgramFiles "git-next"
+
+function Get-AssetName([string]$ver) {
+    return "git-next-$($ver.TrimStart('v'))-go-windows-x64.msi"
+}
 
 # --- mirror list: direct GitHub first, then public accelerators -------------
 function Get-MirrorList([string]$extra) {
@@ -28,6 +35,31 @@ function Get-MirrorList([string]$extra) {
 
 function Get-DownloadUrl([string]$base, [string]$ver, [string]$asset) {
     return "$base/$ver/$asset"
+}
+
+# --- resolve version: API, then release redirect, then the built-in fallback
+function Resolve-Version([string]$wanted) {
+    if ($wanted -ne "latest") { return $wanted }
+    try {
+        $rel = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" -TimeoutSec 12
+        if ($rel.tag_name) { return $rel.tag_name }
+    } catch {
+        Write-Host "GitHub API unavailable ($($_.Exception.Message.Split([char]10)[0]))" -ForegroundColor DarkGray
+    }
+    try {
+        $head = [System.Net.HttpWebRequest]::Create("https://github.com/$Repo/releases/latest")
+        $head.Method = "HEAD"
+        $head.AllowAutoRedirect = $false
+        $head.Timeout = 12000
+        $resp = $head.GetResponse()
+        $location = $resp.Headers["Location"]
+        $resp.Close()
+        if ($location -match '/tag/(.+)$') { return $Matches[1] }
+    } catch {
+        Write-Host "release redirect unavailable" -ForegroundColor DarkGray
+    }
+    Write-Host "falling back to $FallbackVersion (pass -Version to pin another)" -ForegroundColor Yellow
+    return $FallbackVersion
 }
 
 # --- speed test: timed ranged GET on the first 256 KiB ---------------------
@@ -82,21 +114,36 @@ function Get-FileSha256([string]$path) {
     return (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLower()
 }
 
-# --- resolve version -------------------------------------------------------
-if ($Version -eq "latest") {
-    try {
-        $rel = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" -TimeoutSec 15
-        $Version = $rel.tag_name
-    } catch {
-        Write-Host "GitHub API unreachable, falling back to v0.1.0" -ForegroundColor Yellow
-        $Version = "v0.1.0"
+# --- uninstall: every registered git-next product, whatever its code -------
+function Get-InstalledProductCodes {
+    $roots = @(
+        "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+        "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"
+    )
+    $codes = @()
+    foreach ($root in $roots) {
+        Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object {
+            $entry = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+            if ($entry.DisplayName -eq "git-next" -and $_.PSChildName -match '^\{[0-9A-Fa-f-]+\}$') {
+                $codes += $_.PSChildName
+            }
+        }
     }
+    return $codes | Select-Object -Unique
 }
+
+$Version = Resolve-Version $Version
+$Asset = Get-AssetName $Version
 Write-Host "git-next installer  version=$Version  asset=$Asset" -ForegroundColor Cyan
 
 if ($Uninstall) {
-    Write-Host "uninstalling git-next (per-machine)..."
-    Start-Process msiexec -ArgumentList "/x", "{90002F74-0A7E-5DDF-B918-CCF824E3C959}", "/qn", "/norestart" -Wait
+    $codes = Get-InstalledProductCodes
+    if (-not $codes) { Write-Host "git-next is not installed." -ForegroundColor Yellow; return }
+    foreach ($code in $codes) {
+        Write-Host "uninstalling $code (per-machine)..."
+        $p = Start-Process msiexec -ArgumentList "/x", "`"$code`"", "/qn", "/norestart" -Wait -PassThru
+        if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { throw "msiexec /x $code failed: $($p.ExitCode)" }
+    }
     Write-Host "uninstalled." -ForegroundColor Green
     return
 }
@@ -126,22 +173,24 @@ Invoke-Download $best.Url $tmp
 $sha = Get-FileSha256 $tmp
 Write-Host "sha256: $sha"
 
-# Verify against the published SHA256SUMS when reachable.
+# Verify against the published SHA256SUMS: fastest mirror first, then the rest.
 $sumOk = $false
-foreach ($m in $mirrors) {
+foreach ($m in @($best.Url.Substring(0, $best.Url.Length - ($Version.Length + $Asset.Length + 2))) + $mirrors | Select-Object -Unique) {
     try {
-        $sumsUrl = "$(Get-DownloadUrl $m $Version 'SHA256SUMS')"
+        $sumsUrl = Get-DownloadUrl $m $Version "SHA256SUMS"
         $wc = New-Object System.Net.WebClient
         $sums = $wc.DownloadString($sumsUrl)
         $expected = ($sums -split "`n" | Where-Object { $_ -match [regex]::Escape($Asset) } | ForEach-Object { ($_ -split '\s+')[0] } | Select-Object -First 1)
-        if ($expected -and $expected.ToLower() -eq $sha) { $sumOk = $true }
-        break
+        if ($expected) {
+            $sumOk = $expected.ToLower() -eq $sha
+            break
+        }
     } catch { }
 }
 if ($sumOk) {
     Write-Host "SHA256SUMS verified" -ForegroundColor Green
 } else {
-    Write-Host "SHA256SUMS unavailable; recorded sha256 above for manual check (MSI is intentionally unsigned)" -ForegroundColor Yellow
+    Write-Host "SHA256SUMS unavailable or mismatched; recorded sha256 above (MSI is intentionally unsigned)" -ForegroundColor Yellow
 }
 
 if ($SkipInstall) { Write-Host "download complete: $tmp"; return }
@@ -150,10 +199,15 @@ if ($SkipInstall) { Write-Host "download complete: $tmp"; return }
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
     Write-Host "requesting administrator elevation for per-machine install ..."
-    Start-Process powershell -Verb RunAs -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-File","`"$PSCommandPath`"","-Version","$Version" -Wait
+    Start-Process powershell -Verb RunAs -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$PSCommandPath`"", "-Version", "$Version" -Wait
     return
 }
 Write-Host "installing per-machine (Program Files\git-next\bin, system PATH)..."
 $p = Start-Process msiexec -ArgumentList "/i", "`"$tmp`"", "/qn", "/norestart" -Wait -PassThru
 if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { throw "msiexec failed: $($p.ExitCode)" }
-Write-Host "installed. open a new shell and run: git version" -ForegroundColor Green
+$bin = Join-Path $InstallRoot "bin\git.exe"
+if (Test-Path $bin) {
+    $reported = & $bin version --json | ConvertFrom-Json
+    Write-Host "installed $($reported.product) $($reported.version) ($($reported.implementation))" -ForegroundColor Green
+}
+Write-Host "open a new shell and run: git version" -ForegroundColor Green
