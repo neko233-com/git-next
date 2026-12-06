@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	git "github.com/go-git/go-git/v5"
-	"github.com/go-git/go-git/v5/config"
-	"github.com/go-git/go-git/v5/plumbing"
-	"github.com/go-git/go-git/v5/storage/memory"
+	git "github.com/go-git/go-git/v6"
+	"github.com/go-git/go-git/v6/config"
+	"github.com/go-git/go-git/v6/plumbing"
+	"github.com/go-git/go-git/v6/storage/memory"
 	"github.com/neko233-com/git-next/internal/cli"
 )
 
@@ -40,7 +40,7 @@ func (c *Context) cmdClone(p *cli.Parsed) error {
 	if local := urlToLocalPath(url); local != "" {
 		return cloneLocal(local, destination, p.Has("bare"), p.Get("branch"))
 	}
-	opts := &git.CloneOptions{URL: url, Progress: nil}
+	opts := &git.CloneOptions{URL: url, Progress: nil, Bare: p.Has("bare")}
 	if branch := p.Get("branch"); branch != "" {
 		opts.ReferenceName = plumbing.NewBranchReferenceName(branch)
 		opts.SingleBranch = true
@@ -49,7 +49,7 @@ func (c *Context) cmdClone(p *cli.Parsed) error {
 		opts.Depth = depth
 		opts.SingleBranch = true
 	}
-	_, err := git.PlainClone(destination, p.Has("bare"), opts)
+	_, err := git.PlainClone(destination, opts)
 	if err != nil {
 		return fmt.Errorf("clone failed: %w", err)
 	}

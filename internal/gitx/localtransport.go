@@ -9,9 +9,9 @@ import (
 	"sort"
 	"strings"
 
-	git "github.com/go-git/go-git/v5"
-	"github.com/go-git/go-git/v5/config"
-	"github.com/go-git/go-git/v5/plumbing"
+	git "github.com/go-git/go-git/v6"
+	"github.com/go-git/go-git/v6/config"
+	"github.com/go-git/go-git/v6/plumbing"
 )
 
 // urlToLocalPath converts a local repository location to a filesystem path.
@@ -94,10 +94,7 @@ func cloneLocal(source, destination string, bare bool, branch string) error {
 	if err != nil {
 		return fmt.Errorf("source repository has no HEAD: %w", err)
 	}
-	opts := &git.PlainInitOptions{Bare: bare, InitOptions: git.InitOptions{
-		DefaultBranch: plumbing.NewBranchReferenceName(head.Name().Short()),
-	}}
-	dst, err := git.PlainInitWithOptions(destination, opts)
+	dst, err := git.PlainInit(destination, bare, git.WithDefaultBranch(head.Name()))
 	if err != nil {
 		return err
 	}

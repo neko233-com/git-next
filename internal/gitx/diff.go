@@ -7,10 +7,10 @@ import (
 	"sort"
 	"strings"
 
-	git "github.com/go-git/go-git/v5"
-	"github.com/go-git/go-git/v5/plumbing"
-	"github.com/go-git/go-git/v5/plumbing/object"
-	"github.com/go-git/go-git/v5/plumbing/storer"
+	git "github.com/go-git/go-git/v6"
+	"github.com/go-git/go-git/v6/plumbing"
+	"github.com/go-git/go-git/v6/plumbing/object"
+	"github.com/go-git/go-git/v6/plumbing/storer"
 	"github.com/neko233-com/git-next/internal/cli"
 	"github.com/pmezard/go-difflib/difflib"
 )
@@ -68,7 +68,7 @@ func (c *Context) headTree(repo *git.Repository) (*object.Tree, error) {
 	return commit.Tree()
 }
 
-func (c *Context) worktreeSnapshot(path string) snapshot {
+func (c *Context) worktreeSnapshot(repo *git.Repository, path string) snapshot {
 	full := filepath.Join(c.Dir, filepath.FromSlash(path))
 	data, err := os.ReadFile(full)
 	if err != nil {
@@ -80,7 +80,7 @@ func (c *Context) worktreeSnapshot(path string) snapshot {
 		mode = "100755"
 	}
 	return snapshot{
-		exists: true, mode: mode, hash: plumbing.ComputeHash(plumbing.BlobObject, data).String(), content: data,
+		exists: true, mode: mode, hash: blobHash(repo, data).String(), content: data,
 	}
 }
 
@@ -281,7 +281,7 @@ func (c *Context) cmdDiff(p *cli.Parsed, show bool) error {
 			left[path] = loaded
 		}
 		for path, snap := range right {
-			right[path] = c.worktreeSnapshot(path)
+			right[path] = c.worktreeSnapshot(repo, path)
 			_ = snap
 		}
 	}

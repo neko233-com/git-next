@@ -9,12 +9,12 @@ import (
 	"sort"
 	"strings"
 
-	git "github.com/go-git/go-git/v5"
-	"github.com/go-git/go-git/v5/config"
-	"github.com/go-git/go-git/v5/plumbing"
-	format "github.com/go-git/go-git/v5/plumbing/format/config"
-	"github.com/go-git/go-git/v5/plumbing/format/index"
-	"github.com/go-git/go-git/v5/plumbing/object"
+	git "github.com/go-git/go-git/v6"
+	"github.com/go-git/go-git/v6/config"
+	"github.com/go-git/go-git/v6/plumbing"
+	format "github.com/go-git/go-git/v6/plumbing/format/config"
+	"github.com/go-git/go-git/v6/plumbing/format/index"
+	"github.com/go-git/go-git/v6/plumbing/object"
 	"github.com/neko233-com/git-next/internal/cli"
 )
 
@@ -219,12 +219,13 @@ func (c *Context) cmdHashObject(p *cli.Parsed) error {
 	if err != nil {
 		return err
 	}
-	hash := plumbing.ComputeHash(plumbing.BlobObject, data)
+	hash := defaultBlobHash(data)
 	if p.Has("write") {
 		repo, err := c.Open()
 		if err != nil {
 			return err
 		}
+		hash = blobHash(repo, data)
 		obj := &plumbing.MemoryObject{}
 		obj.SetType(plumbing.BlobObject)
 		obj.SetSize(int64(len(data)))

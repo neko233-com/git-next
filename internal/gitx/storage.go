@@ -2,14 +2,15 @@ package gitx
 
 import (
 	"bytes"
-	"crypto/sha1"
 	"os"
 	"path/filepath"
 
-	"github.com/go-git/go-billy/v5"
-	git "github.com/go-git/go-git/v5"
-	"github.com/go-git/go-git/v5/plumbing/format/index"
-	"github.com/go-git/go-git/v5/storage"
+	"github.com/go-git/go-billy/v6"
+	git "github.com/go-git/go-git/v6"
+	formatcfg "github.com/go-git/go-git/v6/plumbing/format/config"
+	"github.com/go-git/go-git/v6/plumbing/format/index"
+	"github.com/go-git/go-git/v6/storage"
+	xstorage "github.com/go-git/go-git/v6/x/storage"
 )
 
 // tolerantStorage normalizes index files whose trailer checksum is all zeroes.
@@ -19,6 +20,7 @@ import (
 type tolerantStorage struct {
 	storage.Storer
 	indexPath string
+	format    formatcfg.ObjectFormat
 }
 
 func (s *tolerantStorage) Index() (*index.Index, error) {
@@ -29,16 +31,26 @@ func (s *tolerantStorage) Index() (*index.Index, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(data) >= 20 && allZero(data[len(data)-20:]) {
+	hasher := objectHash(s.format)
+	size := hasher.Size()
+	if len(data) >= size && allZero(data[len(data)-size:]) {
 		fixed := append([]byte(nil), data...)
-		sum := sha1.Sum(data[:len(data)-20])
-		copy(fixed[len(fixed)-20:], sum[:])
+		hasher.Reset()
+		_, _ = hasher.Write(data[:len(data)-size])
+		copy(fixed[len(fixed)-size:], hasher.Sum(nil))
 		idx := &index.Index{}
-		if err := index.NewDecoder(bytes.NewReader(fixed)).Decode(idx); err == nil {
+		if err := index.NewDecoder(bytes.NewReader(fixed), objectHash(s.format)).Decode(idx); err == nil {
 			return idx, nil
 		}
 	}
 	return s.Storer.Index()
+}
+
+func (s *tolerantStorage) SupportsExtension(name, value string) bool {
+	if checker, ok := s.Storer.(xstorage.ExtensionChecker); ok {
+		return checker.SupportsExtension(name, value)
+	}
+	return false
 }
 
 func allZero(data []byte) bool {
@@ -57,8 +69,8 @@ func openWithTolerantIndex(repo *git.Repository, gitDir string) (*git.Repository
 	}
 	var worktree billy.Filesystem
 	if wt, err := repo.Worktree(); err == nil {
-		worktree = wt.Filesystem
+		worktree = wt.Filesystem()
 	}
-	wrapped := &tolerantStorage{Storer: store, indexPath: filepath.Join(gitDir, "index")}
+	wrapped := &tolerantStorage{Storer: store, indexPath: filepath.Join(gitDir, "index"), format: repoObjectFormat(repo)}
 	return git.Open(wrapped, worktree)
 }

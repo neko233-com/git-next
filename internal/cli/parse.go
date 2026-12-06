@@ -70,10 +70,11 @@ func mergeSpecs(parts ...map[string]flagDef) map[string]flagDef {
 
 // Parsed holds the result of parsing a command's arguments.
 type Parsed struct {
-	bools map[string]bool
-	vals  map[string]string
-	multi map[string][]string
-	args  []string
+	bools     map[string]bool
+	vals      map[string]string
+	multi     map[string][]string
+	args      []string
+	literalAt int
 }
 
 func (p *Parsed) Has(name string) bool { return p.bools[name] }
@@ -103,9 +104,25 @@ func (p *Parsed) All(name string) []string {
 
 func (p *Parsed) Positional() []string { return p.args }
 
+// BeforeLiteral returns the positional arguments before a literal "--".
+func (p *Parsed) BeforeLiteral() []string {
+	if p.literalAt < 0 || p.literalAt > len(p.args) {
+		return p.args
+	}
+	return p.args[:p.literalAt]
+}
+
+// AfterLiteral returns the positional arguments after a literal "--".
+func (p *Parsed) AfterLiteral() ([]string, bool) {
+	if p.literalAt < 0 || p.literalAt > len(p.args) {
+		return nil, false
+	}
+	return p.args[p.literalAt:], true
+}
+
 // Empty returns an empty parsed argument set.
 func Empty() *Parsed {
-	return &Parsed{bools: map[string]bool{}, vals: map[string]string{}, multi: map[string][]string{}, args: []string{}}
+	return &Parsed{bools: map[string]bool{}, vals: map[string]string{}, multi: map[string][]string{}, args: []string{}, literalAt: -1}
 }
 
 func resolveValue(flag flagDef, args []string, index int, hasValue bool, attached string) (string, int, error) {
@@ -141,11 +158,12 @@ func containsString(values []string, value string) bool {
 func ParseCommand(spec Spec, args []string) (*Parsed, error) {
 	parsed := &Parsed{
 		bools: map[string]bool{}, vals: map[string]string{},
-		multi: map[string][]string{}, args: []string{},
+		multi: map[string][]string{}, args: []string{}, literalAt: -1,
 	}
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		if arg == "--" {
+			parsed.literalAt = len(parsed.args)
 			parsed.args = append(parsed.args, args[i+1:]...)
 			break
 		}

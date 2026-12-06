@@ -3,13 +3,15 @@ package gitx
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 
-	git "github.com/go-git/go-git/v5"
-	"github.com/go-git/go-git/v5/plumbing"
-	"github.com/go-git/go-git/v5/plumbing/object"
+	git "github.com/go-git/go-git/v6"
+	"github.com/go-git/go-git/v6/plumbing"
+	"github.com/go-git/go-git/v6/plumbing/object"
 	"github.com/neko233-com/git-next/internal/cli"
 )
 
@@ -47,39 +49,117 @@ func (c *Context) cmdAdd(p *cli.Parsed) error {
 	return nil
 }
 
+func stripspace(message string, dropComments bool) string {
+	lines := strings.Split(message, "\n")
+	out := make([]string, 0, len(lines))
+	blank := false
+	for _, line := range lines {
+		line = strings.TrimRight(line, " \t\r")
+		if dropComments && strings.HasPrefix(line, "#") {
+			continue
+		}
+		if line == "" {
+			if len(out) > 0 && !blank {
+				out = append(out, "")
+				blank = true
+			}
+			continue
+		}
+		out = append(out, line)
+		blank = false
+	}
+	for len(out) > 0 && out[len(out)-1] == "" {
+		out = out[:len(out)-1]
+	}
+	return strings.Join(out, "\n") + "\n"
+}
+
 func cleanupMessage(message, mode string) string {
 	switch mode {
 	case "verbatim":
 		return message
 	case "scissors":
-		lines := strings.Split(message, "\n")
-		for i, line := range lines {
-			if strings.HasPrefix(line, "# ------------------------ >8 ------------------------") {
-				lines = lines[:i]
-				break
-			}
-		}
-		message = strings.Join(lines, "\n")
+		// git commit -m applies the same whitespace cleanup as --cleanup=whitespace;
+		// the scissors marker only truncates when the message comes from an editor.
+		return stripspace(message, false)
 	case "whitespace":
-		lines := strings.Split(message, "\n")
-		for i := range lines {
-			lines[i] = strings.TrimRight(lines[i], " \t")
-		}
-		message = strings.Join(lines, "\n")
+		return stripspace(message, false)
 	case "strip", "":
-		lines := strings.Split(message, "\n")
-		out := make([]string, 0, len(lines))
-		for _, line := range lines {
-			if strings.HasPrefix(line, "#") {
-				continue
-			}
-			out = append(out, strings.TrimRight(line, " \t"))
-		}
-		message = strings.Join(out, "\n")
+		return stripspace(message, true)
 	default:
-		message = strings.TrimSpace(message)
+		return strings.TrimSpace(message) + "\n"
 	}
-	return strings.Trim(message, "\n") + "\n"
+}
+
+func (c *Context) runHook(repo *git.Repository, name string) error {
+	dir, err := c.gitDirectory(repo)
+	if err != nil {
+		return err
+	}
+	hook := filepath.Join(dir, "hooks", name)
+	info, err := os.Stat(hook)
+	if err != nil || info.IsDir() {
+		return nil
+	}
+	root := filepath.Dir(dir)
+	if c.WorkTree != "" {
+		root = c.WorkTree
+	}
+	env := append(os.Environ(),
+		"GIT_DIR="+dir,
+		"GIT_WORK_TREE="+root,
+		"GIT_INDEX_FILE="+filepath.Join(dir, "index"),
+	)
+	if runtime.GOOS == "windows" {
+		data, err := os.ReadFile(hook)
+		if err != nil {
+			return err
+		}
+		if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(string(data))), "@echo") {
+			return fmt.Errorf("hook %s is not a Windows batch file; cannot execute it without a POSIX shell", name)
+		}
+		tmp, err := os.CreateTemp("", "git-next-hook-*.bat")
+		if err != nil {
+			return err
+		}
+		tmpName := tmp.Name()
+		defer os.Remove(tmpName)
+		if _, err := tmp.Write(data); err != nil {
+			tmp.Close()
+			return err
+		}
+		if err := tmp.Close(); err != nil {
+			return err
+		}
+		comspec := os.Getenv("COMSPEC")
+		if comspec == "" {
+			comspec = filepath.Join(os.Getenv("SystemRoot"), "System32", "cmd.exe")
+		}
+		if comspec == "" {
+			comspec = `C:\Windows\System32\cmd.exe`
+		}
+		cmd := exec.Command(comspec, "/d", "/c", "call", tmpName)
+		cmd.Dir = root
+		cmd.Env = env
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		if err := cmd.Run(); err != nil {
+			return fmt.Errorf("hook %s failed: %w", name, err)
+		}
+		return nil
+	}
+	if info.Mode()&0o111 == 0 {
+		return nil
+	}
+	cmd := exec.Command(hook)
+	cmd.Dir = root
+	cmd.Env = env
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("hook %s failed: %w", name, err)
+	}
+	return nil
 }
 
 func (c *Context) cmdCommit(p *cli.Parsed) error {
@@ -118,10 +198,32 @@ func (c *Context) cmdCommit(p *cli.Parsed) error {
 	}
 	message = cleanupMessage(message, cleanup)
 	author, committer := commitSignature(repo)
-	_, err = wt.Commit(message, &git.CommitOptions{
+	if err := c.runHook(repo, "pre-commit"); err != nil {
+		return err
+	}
+	var parents []plumbing.Hash
+	if head, headErr := repo.Head(); headErr == nil {
+		parents = append(parents, head.Hash())
+	}
+	if dir, dirErr := c.gitDirectory(repo); dirErr == nil {
+		if data, readErr := os.ReadFile(filepath.Join(dir, "MERGE_HEAD")); readErr == nil {
+			for _, line := range strings.Split(string(data), "\n") {
+				line = strings.TrimSpace(line)
+				if line != "" {
+					parents = append(parents, plumbing.NewHash(line))
+				}
+			}
+		}
+	}
+	if len(parents) == 1 {
+		// A normal commit still lets go-git derive the single parent.
+		parents = nil
+	}
+	opts := &git.CommitOptions{
 		Author: author, Committer: committer, All: p.Has("all"),
-		AllowEmptyCommits: p.Has("allow-empty"),
-	})
+		AllowEmptyCommits: p.Has("allow-empty"), Parents: parents,
+	}
+	_, err = wt.Commit(message, opts)
 	if err != nil {
 		return err
 	}
@@ -159,58 +261,104 @@ func quotePorcelainPath(path string) string {
 
 func currentBranchName(repo *git.Repository) string {
 	head, err := repo.Head()
-	if err != nil || !head.Name().IsBranch() {
-		return ""
+	if err == nil && head.Name().IsBranch() {
+		return head.Name().Short()
 	}
-	return head.Name().Short()
+	ref, refErr := repo.Reference(plumbing.HEAD, false)
+	if refErr == nil && ref.Type() == plumbing.SymbolicReference {
+		name := ref.Target()
+		if name.IsBranch() {
+			return name.Short()
+		}
+	}
+	return ""
 }
 
 func headHash(repo *git.Repository) string {
 	head, err := repo.Head()
 	if err != nil {
-		return strings.Repeat("0", 40)
+		return strings.Repeat("0", repoHexSize(repo))
 	}
 	return head.Hash().String()
 }
 
-func (c *Context) branchHeader(repo *git.Repository, v2, nul bool) string {
-	if v2 {
-		branch := currentBranchName(repo)
-		out := fmt.Sprintf("# branch.oid %s\n# branch.head %s\n", headHash(repo), branch)
-		cfg, err := repo.Config()
-		if err == nil {
-			remote := ""
-			merge := ""
-			for _, section := range cfg.Raw.Sections {
-				if !section.IsName("branch") {
-					continue
-				}
-				for _, subsection := range section.Subsections {
-					if subsection.IsName(branch) {
-						remote = subsection.Options.Get("remote")
-						merge = subsection.Options.Get("merge")
-					}
-				}
+func branchUpstream(repo *git.Repository, branch string) (plumbing.ReferenceName, bool) {
+	cfg, err := repo.Config()
+	if err != nil {
+		return "", false
+	}
+	remote := ""
+	merge := ""
+	for _, section := range cfg.Raw.Sections {
+		if !section.IsName("branch") {
+			continue
+		}
+		for _, subsection := range section.Subsections {
+			if subsection.IsName(branch) {
+				remote = subsection.Options.Get("remote")
+				merge = subsection.Options.Get("merge")
 			}
-			if remote != "" && merge != "" {
-				ref := plumbing.NewRemoteReferenceName(remote, strings.TrimPrefix(merge, "refs/heads/"))
-				if reference, err := repo.Reference(ref, true); err == nil {
-					out += fmt.Sprintf("# branch.upstream %s\n", ref.Short())
-					ahead, behind := 0, 0
-					if head, err := repo.Head(); err == nil {
-						ahead, behind = countDivergence(repo, head.Hash(), reference.Hash())
-					}
-					out += fmt.Sprintf("# branch.ab +%d -%d\n", ahead, behind)
+		}
+	}
+	if remote == "" || merge == "" {
+		return "", false
+	}
+	return plumbing.NewRemoteReferenceName(remote, strings.TrimPrefix(merge, "refs/heads/")), true
+}
+
+func (c *Context) branchHeader(repo *git.Repository, v2, nul bool) string {
+	sep := "\n"
+	if nul {
+		sep = "\x00"
+	}
+	branch := currentBranchName(repo)
+	upstream, hasUpstream := branchUpstream(repo, branch)
+	if v2 {
+		oid := headHash(repo)
+		if _, err := repo.Head(); err != nil {
+			oid = "(initial)"
+		}
+		out := fmt.Sprintf("# branch.oid %s%s# branch.head %s%s", oid, sep, branch, sep)
+		if hasUpstream {
+			out += fmt.Sprintf("# branch.upstream %s%s", upstream.Short(), sep)
+			if reference, err := repo.Reference(upstream, true); err == nil {
+				ahead, behind := 0, 0
+				if head, err := repo.Head(); err == nil {
+					ahead, behind = countDivergence(repo, head.Hash(), reference.Hash())
 				}
+				out += fmt.Sprintf("# branch.ab +%d -%d%s", ahead, behind, sep)
 			}
 		}
 		return out
 	}
-	branch := currentBranchName(repo)
 	if branch == "" {
-		return "## HEAD (no branch)\n"
+		return "## HEAD (no branch)" + sep
 	}
-	return "## " + branch + "\n"
+	if _, err := repo.Head(); err != nil {
+		return "## No commits yet on " + branch + sep
+	}
+	out := "## " + branch
+	if hasUpstream {
+		out += "..." + upstream.Short()
+		if reference, err := repo.Reference(upstream, true); err == nil {
+			if head, err := repo.Head(); err == nil {
+				ahead, behind := countDivergence(repo, head.Hash(), reference.Hash())
+				var parts []string
+				if ahead > 0 {
+					parts = append(parts, fmt.Sprintf("ahead %d", ahead))
+				}
+				if behind > 0 {
+					parts = append(parts, fmt.Sprintf("behind %d", behind))
+				}
+				if len(parts) > 0 {
+					out += " [" + strings.Join(parts, ", ") + "]"
+				}
+			}
+		} else {
+			out += " [gone]"
+		}
+	}
+	return out + sep
 }
 
 func countDivergence(repo *git.Repository, local, upstream plumbing.Hash) (int, int) {
@@ -273,7 +421,10 @@ func (c *Context) cmdStatus(p *cli.Parsed) error {
 	v2 := porcelain == "v2" || porcelain == "2"
 	isPorcelain := porcelain != "" || nul
 	short := p.Has("short")
-	branch := p.Has("branch") || (short && !isPorcelain && !p.Has("long"))
+	branch := p.Has("branch")
+	if v2 {
+		return c.renderV2Status(repo, p, nul, branch)
+	}
 	status, err := wt.StatusWithOptions(git.StatusOptions{Strategy: git.Preload})
 	if err != nil {
 		return err
@@ -284,6 +435,10 @@ func (c *Context) cmdStatus(p *cli.Parsed) error {
 	}
 	sort.Strings(paths)
 	var out strings.Builder
+	recordSep := "\n"
+	if nul {
+		recordSep = "\x00"
+	}
 	if branch && (isPorcelain || short) {
 		out.WriteString(c.branchHeader(repo, v2, nul))
 	}
@@ -307,9 +462,10 @@ func (c *Context) cmdStatus(p *cli.Parsed) error {
 			item := status[path]
 			if v2 {
 				if item.Worktree == '?' && item.Staging == '?' {
-					out.WriteString("? " + path + "\n")
+					out.WriteString("? " + path + recordSep)
 				} else {
 					out.WriteString(c.renderV2Row(repo, path, item))
+					out.WriteString(recordSep)
 				}
 				continue
 			}
@@ -331,7 +487,8 @@ func (c *Context) cmdStatus(p *cli.Parsed) error {
 
 func (c *Context) renderV2Row(repo *git.Repository, path string, item *git.FileStatus) string {
 	mH, mI, mW := "000000", "000000", "000000"
-	hH, hI := strings.Repeat("0", 40), strings.Repeat("0", 40)
+	hexSize := repoHexSize(repo)
+	hH, hI := strings.Repeat("0", hexSize), strings.Repeat("0", hexSize)
 	if commit, err := repo.CommitObject(plumbing.NewHash(headHash(repo))); err == nil {
 		if tree, err := commit.Tree(); err == nil {
 			if file, err := tree.File(path); err == nil {
@@ -359,7 +516,7 @@ func (c *Context) renderV2Row(repo *git.Repository, path string, item *git.FileS
 			code[i] = '.'
 		}
 	}
-	return fmt.Sprintf("1 %s N... %s %s %s %s %s %s\n", string(code), mH, mI, mW, hH, hI, path)
+	return fmt.Sprintf("1 %s N... %s %s %s %s %s %s", string(code), mH, mI, mW, hH, hI, path)
 }
 
 func (c *Context) renderLongStatus(repo *git.Repository, status git.Status, paths []string, branch bool) error {

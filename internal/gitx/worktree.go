@@ -7,10 +7,9 @@ import (
 	"sort"
 	"strings"
 
-	git "github.com/go-git/go-git/v5"
-	"github.com/go-git/go-git/v5/plumbing"
-	"github.com/go-git/go-git/v5/plumbing/format/index"
-	"github.com/go-git/go-git/v5/plumbing/object"
+	git "github.com/go-git/go-git/v6"
+	"github.com/go-git/go-git/v6/plumbing"
+	"github.com/go-git/go-git/v6/plumbing/object"
 	"github.com/neko233-com/git-next/internal/cli"
 )
 
@@ -62,12 +61,7 @@ func (c *Context) cmdInit(p *cli.Parsed) error {
 	if strings.HasPrefix(branch, "-") {
 		return fmt.Errorf("invalid initial branch %q", branch)
 	}
-	repo, err := git.PlainInitWithOptions(directory, &git.PlainInitOptions{
-		Bare: bare,
-		InitOptions: git.InitOptions{
-			DefaultBranch: plumbing.NewBranchReferenceName(branch),
-		},
-	})
+	repo, err := git.PlainInit(directory, bare, git.WithDefaultBranch(plumbing.NewBranchReferenceName(branch)))
 	if err != nil {
 		return err
 	}
@@ -191,156 +185,6 @@ func writeTreeFile(repo *git.Repository, root, path string, tree *object.Tree) e
 		return err
 	}
 	return os.WriteFile(full, data, 0o644)
-}
-
-func (c *Context) cmdRestore(p *cli.Parsed) error {
-	repo, _, err := c.repoAndWorktree()
-	if err != nil {
-		return err
-	}
-	if err := c.checkIndexLock(repo); err != nil {
-		return err
-	}
-	paths := p.Positional()
-	if len(paths) == 0 {
-		return fmt.Errorf("restore requires at least one path")
-	}
-	source := p.Get("source")
-	if source == "" {
-		source = "HEAD"
-	}
-	var tree *object.Tree
-	if p.Has("staged") {
-		tree, err = treeForRevision(repo, source)
-		if err != nil {
-			return err
-		}
-		idx, err := repo.Storer.Index()
-		if err != nil {
-			return err
-		}
-		for _, path := range paths {
-			entry, err := tree.FindEntry(path)
-			if err != nil {
-				return fmt.Errorf("path %q does not exist in %s", path, source)
-			}
-			current, err := idx.Entry(path)
-			if err != nil {
-				current = &index.Entry{Name: filepath.ToSlash(path)}
-				idx.Entries = append(idx.Entries, current)
-			}
-			current.Hash = entry.Hash
-			current.Mode = entry.Mode
-			current.Stage = 0
-		}
-		if err := repo.Storer.SetIndex(idx); err != nil {
-			return err
-		}
-	}
-	if !p.Has("staged") || p.Has("worktree") {
-		idx, err := repo.Storer.Index()
-		if err != nil {
-			return err
-		}
-		for _, path := range paths {
-			path = filepath.ToSlash(path)
-			var hash plumbing.Hash
-			if p.Has("worktree") && p.Has("staged") {
-				entry, err := tree.FindEntry(path)
-				if err != nil {
-					return fmt.Errorf("path %q does not exist in %s", path, source)
-				}
-				hash = entry.Hash
-			} else {
-				entry, err := idx.Entry(path)
-				if err != nil {
-					return fmt.Errorf("path %q is not in the index", path)
-				}
-				hash = entry.Hash
-			}
-			data, err := blobData(repo, hash)
-			if err != nil {
-				return err
-			}
-			full := filepath.Join(c.Dir, filepath.FromSlash(path))
-			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-				return err
-			}
-			if err := os.WriteFile(full, data, 0o644); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-func (c *Context) cmdReset(p *cli.Parsed) error {
-	repo, wt, err := c.repoAndWorktree()
-	if err != nil {
-		return err
-	}
-	if err := c.checkIndexLock(repo); err != nil {
-		return err
-	}
-	args := p.Positional()
-	// Split revisions from pathspecs at the literal -- separator.
-	revision := "HEAD"
-	var paths []string
-	literal := false
-	for _, arg := range args {
-		if arg == "--" {
-			literal = true
-			continue
-		}
-		if literal {
-			paths = append(paths, arg)
-		} else {
-			revision = arg
-		}
-	}
-	hash, err := resolve(repo, revision)
-	if err != nil {
-		return err
-	}
-	if len(paths) > 0 {
-		tree, err := treeForRevision(repo, hash)
-		if err != nil {
-			return err
-		}
-		idx, err := repo.Storer.Index()
-		if err != nil {
-			return err
-		}
-		for _, path := range paths {
-			path = filepath.ToSlash(path)
-			entry, err := tree.FindEntry(path)
-			if err != nil {
-				return fmt.Errorf("path %q does not exist in %s", path, revision)
-			}
-			current, err := idx.Entry(path)
-			if err != nil {
-				return fmt.Errorf("path %q is not in the index", path)
-			}
-			current.Hash = entry.Hash
-			current.Mode = entry.Mode
-		}
-		return repo.Storer.SetIndex(idx)
-	}
-	mode := git.MixedReset
-	if p.Has("soft") {
-		mode = git.SoftReset
-	}
-	if p.Has("hard") {
-		mode = git.HardReset
-	}
-	dir, err := c.gitDirectory(repo)
-	if err != nil {
-		return err
-	}
-	if head, err := repo.Head(); err == nil {
-		_ = atomicWrite(filepath.Join(dir, "ORIG_HEAD"), []byte(head.Hash().String()+"\n"))
-	}
-	return wt.Reset(&git.ResetOptions{Mode: mode, Commit: plumbing.NewHash(hash)})
 }
 
 func (c *Context) cmdWorktree(p *cli.Parsed) error {
@@ -508,7 +352,7 @@ func (c *Context) cmdSubmodule(p *cli.Parsed) error {
 			if err := os.MkdirAll(target, 0o755); err != nil {
 				return err
 			}
-			if _, err := git.PlainClone(target, false, &git.CloneOptions{URL: item.url}); err != nil {
+			if _, err := git.PlainClone(target, &git.CloneOptions{URL: item.url}); err != nil {
 				return fmt.Errorf("submodule %s update failed: %w", item.name, err)
 			}
 		}

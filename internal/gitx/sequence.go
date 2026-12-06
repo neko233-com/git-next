@@ -9,10 +9,11 @@ import (
 	"sort"
 	"strings"
 
-	git "github.com/go-git/go-git/v5"
-	"github.com/go-git/go-git/v5/plumbing"
-	"github.com/go-git/go-git/v5/plumbing/format/index"
-	"github.com/go-git/go-git/v5/plumbing/object"
+	git "github.com/go-git/go-git/v6"
+	"github.com/go-git/go-git/v6/plumbing"
+	"github.com/go-git/go-git/v6/plumbing/filemode"
+	"github.com/go-git/go-git/v6/plumbing/format/index"
+	"github.com/go-git/go-git/v6/plumbing/object"
 	"github.com/neko233-com/git-next/internal/cli"
 )
 
@@ -22,6 +23,17 @@ func (c *Context) gitPath(repo *git.Repository, name string) (string, error) {
 		return "", err
 	}
 	return filepath.Join(dir, name), nil
+}
+
+func treeFiles(tree *object.Tree) (map[string]plumbing.Hash, error) {
+	out := map[string]plumbing.Hash{}
+	iter := tree.Files()
+	defer iter.Close()
+	err := iter.ForEach(func(file *object.File) error {
+		out[file.Name] = file.Hash
+		return nil
+	})
+	return out, err
 }
 
 func (c *Context) cmdMerge(p *cli.Parsed) error {
@@ -40,17 +52,24 @@ func (c *Context) cmdMerge(p *cli.Parsed) error {
 		if _, err := os.Stat(mergeHeadPath); err != nil {
 			return fmt.Errorf("no merge in progress")
 		}
-		data, err := os.ReadFile(mergeHeadPath)
-		if err != nil {
-			return err
+		origPath, _ := c.gitPath(repo, "ORIG_HEAD")
+		target := ""
+		if data, err := os.ReadFile(origPath); err == nil {
+			target = strings.TrimSpace(string(data))
 		}
-		hash := strings.TrimSpace(string(data))
+		if target == "" {
+			data, err := os.ReadFile(mergeHeadPath)
+			if err != nil {
+				return err
+			}
+			target = strings.TrimSpace(string(data))
+		}
 		if err := os.Remove(mergeHeadPath); err != nil {
 			return err
 		}
 		msgPath, _ := c.gitPath(repo, "MERGE_MSG")
 		_ = os.Remove(msgPath)
-		return wt.Reset(&git.ResetOptions{Mode: git.HardReset, Commit: plumbing.NewHash(hash)})
+		return wt.Reset(&git.ResetOptions{Mode: git.HardReset, Commit: plumbing.NewHash(target)})
 	}
 	if p.Has("continue") {
 		return fmt.Errorf("merge --continue requires a pending merge with conflicts")
@@ -69,6 +88,8 @@ func (c *Context) cmdMerge(p *cli.Parsed) error {
 		return err
 	}
 	ours := head.Hash().String()
+	origPath, _ := c.gitPath(repo, "ORIG_HEAD")
+	_ = atomicWrite(origPath, []byte(ours+"\n"))
 	if !p.Has("no-commit") && (p.Has("ff-only") || !p.Has("no-ff") && isAncestor(repo, ours, targetHash)) {
 		target := plumbing.NewHash(targetHash)
 		if err := repo.Storer.SetReference(plumbing.NewHashReference(head.Name(), target)); err != nil {
@@ -88,18 +109,16 @@ func (c *Context) cmdMerge(p *cli.Parsed) error {
 	baseTree := map[string]plumbing.Hash{}
 	if baseHash != "" {
 		if tree, err := treeForRevision(repo, baseHash); err == nil {
-			for _, entry := range tree.Entries {
-				baseTree[entry.Name] = entry.Hash
-			}
+			baseTree, _ = treeFiles(tree)
 		}
 	}
-	ourFiles := map[string]plumbing.Hash{}
-	for _, entry := range oursTree.Entries {
-		ourFiles[entry.Name] = entry.Hash
+	ourFiles, err := treeFiles(oursTree)
+	if err != nil {
+		return err
 	}
-	theirFiles := map[string]plumbing.Hash{}
-	for _, entry := range theirsTree.Entries {
-		theirFiles[entry.Name] = entry.Hash
+	theirFiles, err := treeFiles(theirsTree)
+	if err != nil {
+		return err
 	}
 	merged := map[string]plumbing.Hash{}
 	for path, hash := range theirFiles {
@@ -114,6 +133,27 @@ func (c *Context) cmdMerge(p *cli.Parsed) error {
 				message = "Merge " + revision
 			}
 			_ = os.WriteFile(msgPath, []byte(message+"\n"), 0o644)
+			idx, idxErr := repo.Storer.Index()
+			if idxErr != nil {
+				return idxErr
+			}
+			kept := idx.Entries[:0]
+			for _, entry := range idx.Entries {
+				if entry.Name != path {
+					kept = append(kept, entry)
+				}
+			}
+			idx.Entries = kept
+			if base := baseTree[path]; !base.IsZero() {
+				idx.Entries = append(idx.Entries, &index.Entry{Name: path, Hash: base, Mode: 0o100644, Stage: 1})
+			}
+			if !oursHash.IsZero() {
+				idx.Entries = append(idx.Entries, &index.Entry{Name: path, Hash: oursHash, Mode: 0o100644, Stage: 2})
+			}
+			idx.Entries = append(idx.Entries, &index.Entry{Name: path, Hash: hash, Mode: 0o100644, Stage: 3})
+			if err := repo.Storer.SetIndex(idx); err != nil {
+				return err
+			}
 			return fmt.Errorf("merge conflict in %s; resolve manually or run merge --abort", path)
 		}
 		merged[path] = hash
@@ -162,7 +202,14 @@ func (c *Context) cmdMerge(p *cli.Parsed) error {
 		Author: author, Committer: committer,
 		Parents: []plumbing.Hash{plumbing.NewHash(ours), plumbing.NewHash(targetHash)},
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	_ = os.Remove(mergeHeadPath)
+	if msgPath, msgErr := c.gitPath(repo, "MERGE_MSG"); msgErr == nil {
+		_ = os.Remove(msgPath)
+	}
+	return nil
 }
 
 func isAncestor(repo *git.Repository, ancestor, descendant string) bool {
@@ -408,9 +455,12 @@ func wtAddHash(repo *git.Repository, idx *index.Index, path string, hash plumbin
 		entry.Hash = hash
 		return false, nil
 	}
-	entry := idx.Add(path)
-	if entry == nil {
-		return false, fmt.Errorf("could not stage %s", path)
+	entry, err := idx.Add(path)
+	if err != nil {
+		return false, fmt.Errorf("could not stage %s: %w", path, err)
+	}
+	if entry.Mode == 0 {
+		entry.Mode = filemode.Regular
 	}
 	entry.Hash = hash
 	return true, nil
