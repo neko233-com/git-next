@@ -201,9 +201,12 @@ func (c *Context) cmdCommit(p *cli.Parsed) error {
 	if err := c.runHook(repo, "pre-commit"); err != nil {
 		return err
 	}
+	root := false
 	var parents []plumbing.Hash
 	if head, headErr := repo.Head(); headErr == nil {
 		parents = append(parents, head.Hash())
+	} else {
+		root = true
 	}
 	if dir, dirErr := c.gitDirectory(repo); dirErr == nil {
 		if data, readErr := os.ReadFile(filepath.Join(dir, "MERGE_HEAD")); readErr == nil {
@@ -223,15 +226,61 @@ func (c *Context) cmdCommit(p *cli.Parsed) error {
 		Author: author, Committer: committer, All: p.Has("all"),
 		AllowEmptyCommits: p.Has("allow-empty"), Parents: parents,
 	}
-	_, err = wt.Commit(message, opts)
+	hash, err := wt.Commit(message, opts)
 	if err != nil {
 		return err
+	}
+	if !p.Has("quiet") {
+		printCommitSummary(repo, hash, message, root)
 	}
 	if dir, dirErr := c.gitDirectory(repo); dirErr == nil {
 		_ = os.Remove(filepath.Join(dir, "MERGE_MSG"))
 		_ = os.Remove(filepath.Join(dir, "MERGE_HEAD"))
 	}
 	return nil
+}
+
+// printCommitSummary writes the one-line summary and change counts Git prints
+// after a successful commit; -q suppresses it.
+func printCommitSummary(repo *git.Repository, hash plumbing.Hash, message string, root bool) {
+	commit, err := repo.CommitObject(hash)
+	if err != nil {
+		return
+	}
+	subject := strings.SplitN(strings.TrimSpace(message), "\n", 2)[0]
+	branch := currentBranchName(repo)
+	if branch == "" {
+		branch = "detached HEAD"
+	}
+	marker := ""
+	if root {
+		marker = " (root-commit)"
+	}
+	fmt.Printf("[%s%s %s] %s\n", branch, marker, shortHash(hash.String()), subject)
+	stats, err := commit.Stats()
+	if err != nil || len(stats) == 0 {
+		return
+	}
+	insertions, deletions := 0, 0
+	for _, stat := range stats {
+		insertions += stat.Addition
+		deletions += stat.Deletion
+	}
+	fmt.Printf(" %d %s changed", len(stats), plural(len(stats), "file", "files"))
+	if insertions > 0 {
+		fmt.Printf(", %d %s(+)", insertions, plural(insertions, "insertion", "insertions"))
+	}
+	if deletions > 0 {
+		fmt.Printf(", %d %s(-)", deletions, plural(deletions, "deletion", "deletions"))
+	}
+	fmt.Println()
+}
+
+func plural(count int, one, many string) string {
+	if count == 1 {
+		return one
+	}
+	return many
 }
 
 func quotePorcelainPath(path string) string {

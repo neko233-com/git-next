@@ -82,6 +82,12 @@ func (p *Parsed) Has(name string) bool { return p.bools[name] }
 // BoolValue sets a boolean flag value.
 func (p *Parsed) BoolValue(name string, value bool) { p.bools[name] = value }
 
+// Set reports whether a value flag was present, even when its value is empty.
+func (p *Parsed) Set(name string) bool {
+	_, ok := p.vals[name]
+	return ok
+}
+
 func (p *Parsed) Get(name string) string {
 	if value, ok := p.vals[name]; ok {
 		return value
@@ -248,7 +254,7 @@ var Commands = []string{
 	"add", "commit", "switch", "checkout", "merge", "stash", "cherry-pick",
 	"revert", "rebase", "submodule", "worktree", "init", "clone", "fetch",
 	"pull", "status", "log", "rev-parse", "cat-file", "hash-object", "ls-files",
-	"show-ref", "branch", "tag", "remote", "config", "ls-remote",
+	"show-ref", "branch", "tag", "remote", "config", "ls-remote", "grep",
 	"compatibility", "version", "install", "doctor",
 }
 
@@ -400,6 +406,7 @@ func HelpText(command string) string {
 		"remote":        "Manage remotes (add|get-url|show)",
 		"config":        "Read or write Git configuration",
 		"ls-remote":     "List remote refs",
+		"grep":          "Search tracked files or a tree for a pattern",
 		"compatibility": "Show the compatibility report",
 		"version":       "Show version and build information",
 		"install":       "Manage the installation",

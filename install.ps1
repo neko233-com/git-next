@@ -2,7 +2,7 @@
 # Downloads the per-machine MSI from GitHub Releases with mirror acceleration,
 # benchmarks each mirror, verifies SHA-256, and installs globally (per-machine).
 # Usage: iwr -useb https://raw.githubusercontent.com/neko233-com/git-next/main/install.ps1 | iex
-#        or: .\install.ps1 [-Version v0.2.0] [-Mirror <url-prefix>] [-Uninstall] [-SkipInstall]
+#        or: .\install.ps1 [-Version v0.4.0] [-Mirror <url-prefix>] [-Uninstall] [-SkipInstall]
 param(
     [string]$Version = "latest",
     [string]$Mirror = "",
@@ -13,7 +13,7 @@ $ErrorActionPreference = "Stop"
 $Repo = "neko233-com/git-next"
 # Used only when both the API and the release redirect are unreachable. Bump it
 # with every integrated release; -Version always wins.
-$FallbackVersion = "v0.2.0"
+$FallbackVersion = "v0.4.0"
 $InstallRoot = Join-Path $env:ProgramFiles "git-next"
 
 function Get-AssetName([string]$ver) {

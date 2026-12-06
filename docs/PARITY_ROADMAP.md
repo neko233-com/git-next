@@ -24,15 +24,15 @@ go -C tools/devtool run . package-go --platform windows-x64
 | Command | Status | Notes |
 | --- | --- | --- |
 | add | partial | Root paths, `-A`, `--renormalize`; no magic pathspec / sparse |
-| branch | partial | List, create; no `-d`, `-u`, `--show-current` |
+| branch | partial | List, create/delete, `-a`, `--show-current`; no `-u` |
 | tag | partial | List, lightweight, annotated `-a -m`, `-d`, `-f` |
 | checkout / switch | partial | Clean ordinary-file worktrees; see COMPATIBILITY |
 | clone | partial | HTTPS/SSH, shallow; local/bare rules in COMPATIBILITY |
-| commit | partial | `-m`, `--no-edit`, cleanup; no `-q`, `-a`, signing, `-S` |
+| commit | partial | `-m`, `--no-edit`, `-a`, `-q`, cleanup, summary line; no signing/`-S` |
 | config | partial | Scopes and multivar subset |
-| diff / show | partial | Read-command subset; no `--histogram` |
+| diff / show | partial | Read-command subset incl. `--histogram` and `--diff-algorithm=myers\|minimal\|histogram` (patience refused) |
 | fetch | partial | Default remote refspec |
-| init | partial | `main` default, `-b`, bare; no `-q` |
+| init | partial | `main` default, `-b`, bare, `-q`; writes `core.longpaths=true` |
 | log | partial | Subset of formats |
 | merge | partial | Two-parent subset, continue/abort |
 | pull | partial | `--ff-only` |
@@ -48,7 +48,7 @@ go -C tools/devtool run . package-go --platform windows-x64
 | submodule | partial | status/init/update; local `file://` URLs |
 | worktree | partial | add/list/remove `--force`; main checkout unchanged |
 | bisect | planned | |
-| grep | planned | |
+| grep | partial | Worktree, `--cached` and tree-ish search; `-i -n -l -c -v -F -w -e`, pathspec; no context/`--untracked`/`--no-index` flags |
 | blame | planned | |
 | archive | planned | |
 | bundle | planned | |
@@ -61,7 +61,7 @@ go -C tools/devtool run . package-go --platform windows-x64
 
 | Area | Status | Notes |
 | --- | --- | --- |
-| rev-parse, cat-file, hash-object, ls-files, show-ref, ls-remote | partial | As documented in COMPATIBILITY; rev-parse has no `--abbrev-ref` / `--symbolic-full-name` / `@{u}` yet |
+| rev-parse, cat-file, hash-object, ls-files, show-ref, ls-remote | partial | As documented in COMPATIBILITY; rev-parse covers `--abbrev-ref`, `--symbolic-full-name`, `@{u}`/`@{upstream}` |
 | receive-pack / upload-pack server | planned | For hosting; client transport exists |
 | hooks | partial | pre-commit/post-* execution; Windows batch via temp `.cmd` |
 | signing (GPG/SSH commit-sig) | planned | |

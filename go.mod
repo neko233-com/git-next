@@ -5,7 +5,6 @@ go 1.27.3
 require (
 	github.com/go-git/go-billy/v6 v6.0.0-beta.1
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
-	github.com/pmezard/go-difflib v1.0.0
 )
 
 require (

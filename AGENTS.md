@@ -83,7 +83,7 @@ go -C tools/devtool run . msi-lifecycle --package <msi> ... # MSI 安装/修复/
 
 ## 验证与发布（openspec/specs/release）
 
-- 主体、验收器、构建、打包、文档、发布编排全部 Go。`task verify` 是最低门禁；合并/tag 过 L0（39 例），
+- 主体、验收器、构建、打包、文档、发布编排全部 Go。`task verify` 是最低门禁；合并/tag 过 L0（40 例），
   发布分支过 full（100 例，含 SHA-1/SHA-256 仓库）。失败用例必须进 JSON，不得静默跳过。
 - Harness 隔离 HOME/USERPROFILE/XDG/SSH，空 PATH/GIT_EXEC_PATH，子进程超时，退出回收；参考 Git
   只用于验收夹具，不得作为运行时回退。

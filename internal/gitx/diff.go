@@ -12,7 +12,6 @@ import (
 	"github.com/go-git/go-git/v6/plumbing/object"
 	"github.com/go-git/go-git/v6/plumbing/storer"
 	"github.com/neko233-com/git-next/internal/cli"
-	"github.com/pmezard/go-difflib/difflib"
 )
 
 type snapshot struct {
@@ -149,7 +148,7 @@ func splitLines(data []byte) []string {
 	return lines
 }
 
-func renderFileDiff(path string, before, after snapshot, fullIndex bool) (string, error) {
+func renderFileDiff(path string, before, after snapshot, fullIndex, histogram bool) (string, error) {
 	if before.hash == after.hash && before.exists == after.exists {
 		return "", nil
 	}
@@ -161,22 +160,66 @@ func renderFileDiff(path string, before, after snapshot, fullIndex bool) (string
 	if fullIndex {
 		oldShort, newShort = before.hash, after.hash
 	}
+	if !before.exists {
+		oldShort = zeroObjectID(after.hash, fullIndex)
+	}
+	if !after.exists {
+		newShort = zeroObjectID(before.hash, fullIndex)
+	}
 	var out strings.Builder
 	out.WriteString(fmt.Sprintf("diff --git a/%s b/%s\n", path, path))
-	out.WriteString(fmt.Sprintf("index %s..%s %s\n", oldShort, newShort, mode))
-	diff := difflib.UnifiedDiff{
-		A: splitLines(before.content), B: splitLines(after.content),
-		FromFile: "a/" + path, ToFile: "b/" + path, Context: 3,
+	if !before.exists {
+		out.WriteString("new file mode " + mode + "\n")
 	}
-	text, err := difflib.GetUnifiedDiffString(diff)
-	if err != nil {
-		return "", err
+	if !after.exists {
+		out.WriteString("deleted file mode " + mode + "\n")
 	}
-	out.WriteString(text)
+	if !before.exists || !after.exists {
+		out.WriteString(fmt.Sprintf("index %s..%s\n", oldShort, newShort))
+	} else {
+		out.WriteString(fmt.Sprintf("index %s..%s %s\n", oldShort, newShort, mode))
+	}
+	beforeLines, afterLines := splitLines(before.content), splitLines(after.content)
+	var ops []diffOp
+	if histogram {
+		ops = histogramOps(beforeLines, afterLines)
+	} else {
+		ops = myersOps(beforeLines, afterLines)
+	}
+	body := renderUnified(ops, beforeLines, afterLines, 3)
+	if body == "" {
+		return "", nil
+	}
+	fromPath, toPath := "a/"+path, "b/"+path
+	if !before.exists {
+		fromPath = "/dev/null"
+	}
+	if !after.exists {
+		toPath = "/dev/null"
+	}
+	out.WriteString("--- " + fromPath + "\n")
+	out.WriteString("+++ " + toPath + "\n")
+	out.WriteString(body)
 	return out.String(), nil
 }
 
+func zeroObjectID(hash string, full bool) string {
+	size := len(hash)
+	if size == 0 {
+		size = 40
+	}
+	zeros := strings.Repeat("0", size)
+	if full {
+		return zeros
+	}
+	return zeros[:7]
+}
+
 func (c *Context) collectDiff(repo *git.Repository, left, right map[string]snapshot, p *cli.Parsed) (string, int, error) {
+	histogram, err := diffAlgorithm(p)
+	if err != nil {
+		return "", 0, err
+	}
 	paths := map[string]bool{}
 	for path := range left {
 		paths[path] = true
@@ -222,7 +265,7 @@ func (c *Context) collectDiff(repo *git.Repository, left, right map[string]snaps
 			}
 			out.WriteString(fmt.Sprintf("%d\t%d\t%s\n", added, removed, path))
 		default:
-			text, err := renderFileDiff(path, before, after, p.Has("full-index"))
+			text, err := renderFileDiff(path, before, after, p.Has("full-index"), histogram)
 			if err != nil {
 				return "", changed, err
 			}
@@ -230,6 +273,25 @@ func (c *Context) collectDiff(repo *git.Repository, left, right map[string]snaps
 		}
 	}
 	return out.String(), changed, nil
+}
+
+// diffAlgorithm reports whether the histogram matcher was requested. Unknown
+// or unimplemented algorithms fail loudly instead of being ignored.
+func diffAlgorithm(p *cli.Parsed) (bool, error) {
+	algorithm := p.Get("diff-algorithm")
+	if p.Has("histogram") {
+		algorithm = "histogram"
+	}
+	switch algorithm {
+	case "", "myers", "minimal":
+		return false, nil
+	case "histogram":
+		return true, nil
+	case "patience":
+		return false, fmt.Errorf("diff algorithm %q is not implemented; supported: myers, minimal, histogram", algorithm)
+	default:
+		return false, fmt.Errorf("unknown diff algorithm %q; supported: myers, minimal, histogram", algorithm)
+	}
 }
 
 func containsPath(values []string, value string) bool {

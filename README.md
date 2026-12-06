@@ -1,8 +1,8 @@
 # git-next
 
-**History reset (2026-12-06).** All earlier tags and GitHub Releases (`v0.3.0`, `v1.0.0`, `v1.0.1`, `v1.0.3`, `v1.0.4`, `v1.0.5`) were removed. The Windows deliverable is now exactly one unsigned per-machine MSI built from the pure Go CLI:
+**History reset (2026-12-06).** All earlier tags and GitHub Releases (`v0.1.0`, `v0.2.0`, `v0.3.0`, `v1.0.0`, `v1.0.1`, `v1.0.3`, `v1.0.4`, `v1.0.5`) were removed. The Windows deliverable is now exactly one unsigned per-machine MSI built from the pure Go CLI:
 
-- `git-next-0.2.0-go-windows-x64.msi` — about **3.9 MiB**, payload is only `git.exe` (11.4 MiB uncompressed).
+- `git-next-0.4.0-go-windows-x64.msi` — about **3.93 MiB**, payload is only `git.exe` (11.5 MiB uncompressed).
 - Installs to `Program Files\git-next\bin`, appends that directory to the machine `PATH`, writes only HKLM.
 - No user-scope MSI, no second EXE/MSI variant, no terminal/GUI, no bundled MSYS/PortableGit or native runtime, no update service, no code signing.
 
@@ -38,7 +38,7 @@ Go 1.27.3 owns the client, acceptance runner, build, packaging, documentation, f
 
 No Rust sources, Cargo files or vendored Rust crates are part of the product. No GitHub Actions are used for packaging or verification. Unconfigured text is LF.
 
-`package-windows` reads the version from the binary's own `version --json`, checks the PE architecture, `ALLUSERS=1`, the single `File` row, the Program Files target and the single system `PATH` row, and refuses an MSI above `cliMSIBudget` (12 MiB). Current output is about 3.9 MiB with a `NotSigned` signature; the adjacent receipt carries the exact byte count and SHA-256.
+`package-windows` reads the version from the binary's own `version --json`, checks the PE architecture, `ALLUSERS=1`, the single `File` row, the Program Files target and the single system `PATH` row, and refuses an MSI above `cliMSIBudget` (12 MiB). Current output is about 3.93 MiB with a `NotSigned` signature; the adjacent receipt carries the exact byte count and SHA-256.
 
 ## Commands
 

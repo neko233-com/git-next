@@ -17,7 +17,7 @@ import (
 )
 
 // Version is the product version reported by `version` and `doctor`.
-const Version = "0.2.0-go"
+const Version = "0.4.0-go"
 
 // exitError requests a specific process exit code without a fatal message.
 type exitError struct{ code int }
@@ -245,6 +245,8 @@ func (c *Context) Dispatch(p *cli.Parsed) error {
 		return c.cmdHashObject(p)
 	case "ls-files":
 		return c.cmdLsFiles(p)
+	case "grep":
+		return c.cmdGrep(p)
 	case "show-ref":
 		return c.cmdShowRef(p)
 	case "branch":

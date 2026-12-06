@@ -11,7 +11,7 @@ var Specs = map[string]Spec{
 	"lfs":           {flags: mergeSpecs(defs(Bool, "local"), defs(Bool, "skip-smudge"))},
 	"push":          {flags: mergeSpecs(defs(Bool, "set-upstream", "u"), defs(Bool, "dry-run", "n"), defs(Bool, "delete"), defs(Bool, "all"), defs(Bool, "tags"), defs(Bool, "force", "f"), defs(Value, "force-with-lease"), defs(Bool, "atomic"), defs(Bool, "porcelain"))},
 	"add":           {flags: mergeSpecs(defs(Bool, "all", "A"), defs(Bool, "renormalize"), defs(Bool, "force", "f"))},
-	"commit":        {flags: mergeSpecs(defs(Multi, "message", "m"), defs(Bool, "no-edit"), defs(Value, "cleanup"), defs(Bool, "all", "a"), defs(Bool, "allow-empty"), defs(Bool, "amend"))},
+	"commit":        {flags: mergeSpecs(defs(Multi, "message", "m"), defs(Bool, "no-edit"), defs(Value, "cleanup"), defs(Bool, "all", "a"), defs(Bool, "allow-empty"), defs(Bool, "amend"), defs(Bool, "quiet", "q"))},
 	"switch":        {flags: mergeSpecs(defs(Value, "create", "c"), defs(Bool, "detach"), defs(Bool, "discard-changes"))},
 	"checkout":      {flags: mergeSpecs(defs(Value, "create", "b"), defs(Value, "create-force", "B"), defs(Bool, "detach"), defs(Bool, "force", "f"))},
 	"merge":         {flags: mergeSpecs(defs(Bool, "ff-only"), defs(Bool, "no-ff"), defs(Bool, "ff"), defs(Value, "message", "m"), defs(Bool, "no-edit"), defs(Bool, "quiet", "q"), defs(Value, "cleanup"), defs(Bool, "no-commit"), defs(Bool, "abort"), defs(Bool, "continue"))},
@@ -21,18 +21,19 @@ var Specs = map[string]Spec{
 	"rebase":        {flags: mergeSpecs(defs(Bool, "abort"), defs(Bool, "continue"), defs(Value, "onto"))},
 	"submodule":     {flags: defs(Bool, "init")},
 	"worktree":      {flags: mergeSpecs(defs(Bool, "porcelain"), defs(Bool, "detach"), defs(Bool, "force"))},
-	"init":          {flags: mergeSpecs(defs(Value, "initial-branch", "b"), defs(Bool, "bare"))},
+	"init":          {flags: mergeSpecs(defs(Value, "initial-branch", "b"), defs(Bool, "bare"), defs(Bool, "quiet", "q"))},
 	"clone":         {flags: mergeSpecs(defs(Value, "branch", "b"), defs(Bool, "bare"), defs(Value, "depth"), defs(Bool, "quiet", "q"))},
 	"fetch":         {flags: mergeSpecs(defs(Bool, "tags"), defs(Value, "depth"), defs(Bool, "all"))},
 	"pull":          {flags: mergeSpecs(defs(Bool, "ff-only"), defs(Bool, "no-ff"))},
 	"status":        {flags: statusSpec()},
 	"log":           {flags: mergeSpecs(defs(Value, "max-count", "n"), defs(Bool, "oneline"), defs(Value, "format", "pretty"), defs(Value, "date"), defs(Bool, "nul", "z"), defs(Bool, "no-decorate"), defs(Bool, "no-color"), defs(Bool, "no-patch", "s"))},
-	"rev-parse":     {flags: mergeSpecs(defs(Bool, "show-toplevel"), defs(Bool, "git-dir"), defs(Bool, "absolute-git-dir"), defs(Bool, "is-bare-repository"), defs(Bool, "short"))},
+	"rev-parse":     {flags: mergeSpecs(defs(Bool, "show-toplevel"), defs(Bool, "git-dir"), defs(Bool, "absolute-git-dir"), defs(Bool, "is-bare-repository"), defs(Bool, "short"), defs(Value, "abbrev-ref"), defs(Bool, "symbolic-full-name"))},
+	"grep":          {flags: grepSpec()},
 	"cat-file":      {flags: mergeSpecs(defs(Bool, "kind", "t"), defs(Bool, "size", "s"), defs(Bool, "pretty", "p"))},
 	"hash-object":   {flags: defs(Bool, "write", "w")},
 	"ls-files":      {flags: mergeSpecs(defs(Bool, "stage", "s"), defs(Bool, "nul", "z"))},
 	"show-ref":      {flags: mergeSpecs(defs(Bool, "head"), defs(Bool, "tags"), defs(Bool, "heads"))},
-	"branch":        {flags: mergeSpecs(defs(Bool, "delete", "d"), defs(Bool, "delete-force", "D"), defs(Bool, "all", "a"))},
+	"branch":        {flags: mergeSpecs(defs(Bool, "delete", "d"), defs(Bool, "delete-force", "D"), defs(Bool, "all", "a"), defs(Bool, "show-current"))},
 	"tag":           {flags: mergeSpecs(defs(Bool, "annotate", "a"), defs(Value, "message", "m"), defs(Bool, "delete", "d"), defs(Bool, "force", "f"))},
 	"remote":        {flags: mergeSpecs(defs(Bool, "verbose", "v"), defs(Bool, "force"))},
 	"config":        {flags: configSpec()},
@@ -53,7 +54,7 @@ func diffSpec() map[string]flagDef {
 		defs(Bool, "exit-code"), defs(Bool, "quiet"), defs(Bool, "no-renames"),
 		defs(Bool, "no-ext-diff"), defs(Bool, "no-textconv"), defs(Bool, "no-color"),
 		defs(Value, "color"), defs(Bool, "full-index"), defs(Bool, "text"),
-		defs(Value, "diff-algorithm"), defs(Bool, "oneline"), defs(Bool, "abbrev-commit"),
+		defs(Value, "diff-algorithm"), defs(Bool, "histogram"), defs(Bool, "oneline"), defs(Bool, "abbrev-commit"),
 		defs(Bool, "first-parent"), defs(Value, "date"),
 	)
 }
@@ -64,6 +65,16 @@ func statusSpec() map[string]flagDef {
 		defs(Bool, "branch", "b"), defs(Bool, "ahead-behind"), defs(Bool, "no-ahead-behind"),
 		defs(Value, "ignore-submodules"), defs(Bool, "nul", "z"),
 		defs(Value, "untracked-files", "u"), defs(Value, "ignored"),
+	)
+}
+
+func grepSpec() map[string]flagDef {
+	return mergeSpecs(
+		defs(Bool, "ignore-case", "i"), defs(Bool, "line-number", "n"),
+		defs(Bool, "files-with-matches", "l"), defs(Bool, "count", "c"),
+		defs(Bool, "fixed-strings", "F"), defs(Bool, "word-regexp", "w"),
+		defs(Bool, "invert-match", "v"), defs(Multi, "regexp", "e"),
+		defs(Bool, "cached"),
 	)
 }
 
@@ -87,6 +98,7 @@ type OptionalValue struct {
 // OptionalValues covers the flags Git permits with or without a value.
 var OptionalValues = map[string]OptionalValue{
 	"porcelain":         {Default: "v1", Allowed: []string{"v1", "1", "v2", "2"}},
+	"abbrev-ref":        {Default: "", Allowed: []string{"strict", "loose"}},
 	"untracked-files":   {Default: "all", Allowed: []string{"no", "normal", "all"}},
 	"ignored":           {Default: "traditional", Allowed: []string{"traditional", "matching", "no"}},
 	"ignore-submodules": {Default: "all", Allowed: []string{"none", "untracked", "dirty", "all"}},

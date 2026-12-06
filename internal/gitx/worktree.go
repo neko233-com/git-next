@@ -38,6 +38,9 @@ func (c *Context) configureLF(repo *git.Repository) error {
 	}
 	cfg.Raw.SetOption("core", "", "autocrlf", "input")
 	cfg.Raw.SetOption("core", "", "eol", "lf")
+	// Long paths are always supported by this client; record the Git switch so
+	// tools that read the repository agree with the effective behavior.
+	cfg.Raw.SetOption("core", "", "longpaths", "true")
 	return repo.SetConfig(cfg)
 }
 
@@ -83,6 +86,9 @@ func (c *Context) cmdInit(p *cli.Parsed) error {
 	gitDir := abs
 	if !bare {
 		gitDir = filepath.Join(abs, ".git")
+	}
+	if p.Has("quiet") {
+		return nil
 	}
 	fmt.Printf("Initialized %sGit repository in %s\n", map[bool]string{true: "bare ", false: ""}[bare], filepath.ToSlash(gitDir))
 	return nil

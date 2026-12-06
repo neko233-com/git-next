@@ -81,6 +81,12 @@ func (c *Context) cmdRevParse(p *cli.Parsed) error {
 	if err != nil {
 		return err
 	}
+	if p.Set("abbrev-ref") {
+		return c.revParseBranchName(repo, p)
+	}
+	if p.Has("symbolic-full-name") {
+		return c.revParseSymbolicName(repo, p)
+	}
 	switch {
 	case p.Has("show-toplevel"):
 		dir, err := c.gitDirectory(repo)
@@ -119,6 +125,22 @@ func (c *Context) cmdRevParse(p *cli.Parsed) error {
 		if args := p.Positional(); len(args) > 0 {
 			rev = args[0]
 		}
+		if branch, upstream := splitUpstreamSpec(rev); upstream {
+			ref, err := upstreamRefName(repo, branch)
+			if err != nil {
+				return err
+			}
+			resolved, err := repo.Reference(plumbing.ReferenceName(ref), true)
+			if err != nil {
+				return fmt.Errorf("no upstream configured for %q: %w", rev, err)
+			}
+			hash := resolved.Hash().String()
+			if p.Has("short") {
+				hash = shortHash(hash)
+			}
+			fmt.Println(hash)
+			return nil
+		}
 		hash, err := resolve(repo, rev)
 		if err != nil {
 			return err
@@ -129,6 +151,143 @@ func (c *Context) cmdRevParse(p *cli.Parsed) error {
 		fmt.Println(hash)
 	}
 	return nil
+}
+
+func (c *Context) revParseBranchName(repo *git.Repository, p *cli.Parsed) error {
+	args := p.Positional()
+	spec := "HEAD"
+	if len(args) > 0 {
+		spec = args[0]
+	}
+	if branch, upstream := splitUpstreamSpec(spec); upstream {
+		ref, err := upstreamRefName(repo, branch)
+		if err != nil {
+			return err
+		}
+		fmt.Println(abbreviateRef(ref))
+		return nil
+	}
+	if spec == "HEAD" {
+		if name := currentBranchName(repo); name != "" {
+			fmt.Println(name)
+			return nil
+		}
+		fmt.Println("HEAD")
+		return nil
+	}
+	if name, err := refShortName(repo, spec); err == nil {
+		fmt.Println(name)
+		return nil
+	}
+	fmt.Println(spec)
+	return nil
+}
+
+func (c *Context) revParseSymbolicName(repo *git.Repository, p *cli.Parsed) error {
+	args := p.Positional()
+	spec := "HEAD"
+	if len(args) > 0 {
+		spec = args[0]
+	}
+	if branch, upstream := splitUpstreamSpec(spec); upstream {
+		ref, err := upstreamRefName(repo, branch)
+		if err != nil {
+			return err
+		}
+		fmt.Println(ref)
+		return nil
+	}
+	if spec == "HEAD" {
+		if name := currentBranchName(repo); name != "" {
+			fmt.Println("refs/heads/" + name)
+			return nil
+		}
+		fmt.Println("HEAD")
+		return nil
+	}
+	if full, err := fullRefName(repo, spec); err == nil {
+		fmt.Println(full)
+		return nil
+	}
+	fmt.Println(spec)
+	return nil
+}
+
+func abbreviateRef(ref string) string {
+	ref = strings.TrimPrefix(ref, "refs/remotes/")
+	return strings.TrimPrefix(ref, "refs/heads/")
+}
+
+// refShortName maps a local branch or tag name to the name Git prints.
+func refShortName(repo *git.Repository, spec string) (string, error) {
+	if _, err := repo.Reference(plumbing.NewBranchReferenceName(spec), true); err == nil {
+		return spec, nil
+	}
+	if _, err := repo.Reference(plumbing.NewTagReferenceName(spec), true); err == nil {
+		return spec, nil
+	}
+	return "", fmt.Errorf("unknown ref %q", spec)
+}
+
+func fullRefName(repo *git.Repository, spec string) (string, error) {
+	if _, err := repo.Reference(plumbing.NewBranchReferenceName(spec), true); err == nil {
+		return "refs/heads/" + spec, nil
+	}
+	if _, err := repo.Reference(plumbing.NewTagReferenceName(spec), true); err == nil {
+		return "refs/tags/" + spec, nil
+	}
+	if strings.HasPrefix(spec, "refs/") {
+		if _, err := repo.Reference(plumbing.ReferenceName(spec), true); err == nil {
+			return spec, nil
+		}
+	}
+	return "", fmt.Errorf("unknown ref %q", spec)
+}
+
+// splitUpstreamSpec recognises Git's @{u} and @{upstream} suffixes.
+func splitUpstreamSpec(spec string) (string, bool) {
+	for _, suffix := range []string{"@{u}", "@{upstream}"} {
+		if strings.HasSuffix(spec, suffix) {
+			return strings.TrimSuffix(spec, suffix), true
+		}
+	}
+	return "", false
+}
+
+// upstreamRefName resolves branch.<name>.remote / .merge into the tracking ref.
+func upstreamRefName(repo *git.Repository, branch string) (string, error) {
+	if branch == "" {
+		branch = currentBranchName(repo)
+	}
+	if branch == "" {
+		return "", fmt.Errorf("HEAD is detached; there is no upstream")
+	}
+	cfg, err := repo.Config()
+	if err != nil {
+		return "", err
+	}
+	remote, merge := "", ""
+	if cfg.Raw != nil {
+		for _, section := range cfg.Raw.Sections {
+			if !section.IsName("branch") {
+				continue
+			}
+			for _, subsection := range section.Subsections {
+				if subsection.IsName(branch) {
+					remote = subsection.Options.Get("remote")
+					merge = subsection.Options.Get("merge")
+				}
+			}
+		}
+	}
+	if remote == "" || merge == "" {
+		return "", fmt.Errorf("branch %q has no upstream", branch)
+	}
+	short := strings.TrimPrefix(merge, "refs/heads/")
+	if remote == "." {
+		return "refs/heads/" + short, nil
+	}
+	return "refs/remotes/" + remote + "/" + short, nil
 }
 
 func (c *Context) cmdCatFile(p *cli.Parsed) error {
@@ -408,6 +567,13 @@ func (c *Context) cmdBranch(p *cli.Parsed) error {
 		return err
 	}
 	args := p.Positional()
+	if p.Has("show-current") {
+		if len(args) > 0 {
+			return fmt.Errorf("branch --show-current takes no arguments")
+		}
+		fmt.Println(currentBranchName(repo))
+		return nil
+	}
 	if p.Has("delete") || p.Has("delete-force") {
 		if len(args) == 0 {
 			return fmt.Errorf("branch deletion requires a name")

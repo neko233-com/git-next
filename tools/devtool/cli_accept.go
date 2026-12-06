@@ -325,6 +325,7 @@ func l0Cases() []struct {
 		{"init", caseInit}, {"clone", caseClone}, {"add", caseAdd},
 		{"commit", caseCommit}, {"status", caseStatus}, {"diff", caseDiff},
 		{"show", caseShow}, {"log", caseLog}, {"branch", caseBranch},
+		{"grep", caseGrep},
 		{"switch", caseSwitch}, {"checkout", caseCheckout}, {"merge", caseMerge},
 		{"fetch", caseFetch}, {"pull", casePull}, {"push", casePush},
 		{"remote", caseRemote}, {"tag", caseTag}, {"stash", caseStash},
@@ -346,7 +347,22 @@ func caseInit(h *acceptHarness, _ bool) (string, error) {
 	if !isDir(filepath.Join(repo, ".git")) {
 		return "", fmt.Errorf("bare init layout missing .git")
 	}
-	return "bare init layout", nil
+	longpaths, err := h.referenceGit(repo, "config", "core.longpaths")
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(string(longpaths)) != "true" {
+		return "", fmt.Errorf("core.longpaths not recorded: %q", string(longpaths))
+	}
+	quiet := h.repo("init-quiet")
+	quietOut, err := h.clientOK(h.root, "init", "-q", "-b", "main", quiet)
+	if err != nil {
+		return "", err
+	}
+	if len(quietOut) != 0 {
+		return "", fmt.Errorf("init -q printed %q", string(quietOut))
+	}
+	return "init layout + longpaths + quiet", nil
 }
 
 func caseClone(h *acceptHarness, _ bool) (string, error) {
@@ -424,6 +440,44 @@ func caseStatus(h *acceptHarness, full bool) (string, error) {
 	return "porcelain v1", nil
 }
 
+func caseGrep(h *acceptHarness, _ bool) (string, error) {
+	repo, _, err := acceptSeedRepo(h, "grep-case")
+	if err != nil {
+		return "", err
+	}
+	if err = cliAcceptWrite(filepath.Join(repo, "notes.txt"), []byte("alpha\nbeta\nGamma\n")); err != nil {
+		return "", err
+	}
+	if _, err = h.referenceGit(repo, "add", "notes.txt"); err != nil {
+		return "", err
+	}
+	if _, err = h.referenceGit(repo, "commit", "-m", "notes"); err != nil {
+		return "", err
+	}
+	if err = h.compareStdout(repo, "grep", "-n", "hello"); err != nil {
+		return "", err
+	}
+	if err = h.compareStdout(repo, "grep", "-in", "gamma"); err != nil {
+		return "", err
+	}
+	if err = h.compareStdout(repo, "grep", "-l", "beta"); err != nil {
+		return "", err
+	}
+	if err = h.compareStdout(repo, "grep", "-c", "beta"); err != nil {
+		return "", err
+	}
+	if err = h.compareStdout(repo, "grep", "-n", "alpha", "HEAD"); err != nil {
+		return "", err
+	}
+	if err = h.compareStdout(repo, "grep", "-n", "hello", "README.md"); err != nil {
+		return "", err
+	}
+	if err = h.clientExpect(repo, false, "grep", "no-such-token-anywhere"); err != nil {
+		return "", err
+	}
+	return "pattern, flags, tree-ish, pathspec, exit 1", nil
+}
+
 func caseDiff(h *acceptHarness, _ bool) (string, error) {
 	repo, _, err := acceptSeedRepo(h, "diff-case")
 	if err != nil {
@@ -435,7 +489,23 @@ func caseDiff(h *acceptHarness, _ bool) (string, error) {
 	if err = h.compareStdout(repo, "diff", "--no-ext-diff"); err != nil {
 		return "", err
 	}
-	return "worktree diff", nil
+	repeated := []byte("alpha\nbeta\ngamma\nbeta\ndelta\n")
+	if err = cliAcceptWrite(filepath.Join(repo, "hist.txt"), repeated); err != nil {
+		return "", err
+	}
+	if _, err = h.clientOK(repo, "add", "hist.txt"); err != nil {
+		return "", err
+	}
+	if err = h.compareStdout(repo, "diff", "--cached", "--histogram"); err != nil {
+		return "", err
+	}
+	if err = h.compareStdout(repo, "diff", "--cached", "--diff-algorithm=histogram"); err != nil {
+		return "", err
+	}
+	if err = h.clientExpect(repo, false, "diff", "--cached", "--diff-algorithm=patience"); err != nil {
+		return "", err
+	}
+	return "worktree diff + histogram + patience refusal", nil
 }
 
 func caseShow(h *acceptHarness, _ bool) (string, error) {
@@ -475,7 +545,10 @@ func caseBranch(h *acceptHarness, _ bool) (string, error) {
 	if !bytes.Contains(listed, []byte("topic")) {
 		return "", fmt.Errorf("topic branch not listed")
 	}
-	return "create + list", nil
+	if err = h.compareStdout(repo, "branch", "--show-current"); err != nil {
+		return "", err
+	}
+	return "create + list + show-current", nil
 }
 
 func caseSwitch(h *acceptHarness, _ bool) (string, error) {
@@ -877,7 +950,37 @@ func caseRevParse(h *acceptHarness, _ bool) (string, error) {
 	if err = h.compareStdout(repo, "rev-parse", "--is-bare-repository"); err != nil {
 		return "", err
 	}
-	return "toplevel git-dir bare", nil
+	if err = h.compareStdout(repo, "rev-parse", "--abbrev-ref", "HEAD"); err != nil {
+		return "", err
+	}
+	if err = h.compareStdout(repo, "rev-parse", "--symbolic-full-name", "HEAD"); err != nil {
+		return "", err
+	}
+	if _, err = h.referenceGit(repo, "update-ref", "refs/remotes/origin/main", "HEAD"); err != nil {
+		return "", err
+	}
+	if _, err = h.referenceGit(repo, "config", "remote.origin.url", "https://example.invalid/repo.git"); err != nil {
+		return "", err
+	}
+	if _, err = h.referenceGit(repo, "config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"); err != nil {
+		return "", err
+	}
+	if _, err = h.referenceGit(repo, "config", "branch.main.remote", "origin"); err != nil {
+		return "", err
+	}
+	if _, err = h.referenceGit(repo, "config", "branch.main.merge", "refs/heads/main"); err != nil {
+		return "", err
+	}
+	if err = h.compareStdout(repo, "rev-parse", "--abbrev-ref", "@{u}"); err != nil {
+		return "", err
+	}
+	if err = h.compareStdout(repo, "rev-parse", "--symbolic-full-name", "@{u}"); err != nil {
+		return "", err
+	}
+	if err = h.compareStdout(repo, "rev-parse", "@{u}"); err != nil {
+		return "", err
+	}
+	return "toplevel git-dir bare abbrev-ref symbolic-full-name upstream", nil
 }
 
 func caseCatFile(h *acceptHarness, _ bool) (string, error) {

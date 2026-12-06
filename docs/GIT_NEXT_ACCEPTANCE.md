@@ -44,7 +44,7 @@ still create and execute their own hooks.
 
 ## Current local results
 
-Against the locally built Go binary on Windows x64, L0 is **39 passed / 0 failed /
+Against the locally built Go binary on Windows x64, L0 is **40 passed / 0 failed /
 0 skipped** and full is **57 passed / 43 failed / 0 skipped**. Most full-tier
 failures are SHA-256 object-format cases that `go-git/v5` does not implement; the
 client refuses those repositories rather than writing them incorrectly. A smaller

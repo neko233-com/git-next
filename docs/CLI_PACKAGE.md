@@ -6,11 +6,11 @@ Windows ships exactly one installer: an unsigned per-machine MSI built from the 
 
 ```text
 target/release-assets/
-  git-next-0.2.0-go-windows-x64.msi          about 3.9 MiB
-  git-next-0.2.0-go-windows-x64.receipt.json
+  git-next-0.4.0-go-windows-x64.msi          about 3.93 MiB
+  git-next-0.4.0-go-windows-x64.receipt.json
 ```
 
-The payload is the single `git.exe` produced by `build-go-client` (about 11.4 MiB, `CGO_ENABLED=0`). The MSI installs it to `Program Files\git-next\bin`, appends that directory to the machine `PATH` and writes only HKLM. Uninstall removes the directory, the PATH entry and the registry values.
+The payload is the single `git.exe` produced by `build-go-client` (about 11.5 MiB, `CGO_ENABLED=0`). The MSI installs it to `Program Files\git-next\bin`, appends that directory to the machine `PATH` and writes only HKLM. Uninstall removes the directory, the PATH entry and the registry values.
 
 ## Build
 
@@ -42,7 +42,7 @@ go -C tools/devtool run . package-windows --binary target/release/git.exe `
 - The PE machine is x64.
 - The MSI contains exactly one `File` row named `git.exe` with the exact byte size.
 - `ALLUSERS=1` (per-machine), `INSTALLFOLDER` under `ProgramFiles64Folder`, and one system `PATH` row pointing at `[BINDIR]`.
-- The compiled MSI is at most `cliMSIBudget` (12 MiB); the current output is about 3.9 MiB, leaving room for Go growth but failing closed if the old runtime is bundled again.
+- The compiled MSI is at most `cliMSIBudget` (12 MiB); the current output is about 3.93 MiB, leaving room for Go growth but failing closed if the old runtime is bundled again.
 - The recipe hash is unchanged across compilation.
 
 The receipt records SHA-256, size, version, product/upgrade codes, WiX version and `installation_runtime_accepted: false`.
@@ -52,9 +52,9 @@ The receipt records SHA-256, size, version, product/upgrade codes, WiX version a
 Run from an elevated shell (machine scope):
 
 ```powershell
-msiexec /i .\git-next-0.2.0-go-windows-x64.msi /qn /l*v install.log
+msiexec /i .\git-next-0.4.0-go-windows-x64.msi /qn /l*v install.log
 git --version
-msiexec /x .\git-next-0.2.0-go-windows-x64.msi /qn /l*v uninstall.log
+msiexec /x .\git-next-0.4.0-go-windows-x64.msi /qn /l*v uninstall.log
 ```
 
 Signature status is `NotSigned` by design; integrity is the SHA-256 in the receipt. `complete_git_parity` remains false, so this installer is a CLI preview, not a claim of full Git replacement.

@@ -48,7 +48,7 @@ Run against the locally built Go binary on Windows x64:
 | --- | --- |
 | `go test -mod=mod ./...` | pass (`internal/cli`, `internal/gitx`, `internal/i18n`) |
 | `go vet -mod=mod ./...` | pass |
-| `go -C tools/devtool run . cli-accept --tier l0` | **39 passed / 0 failed / 0 skipped** |
+| `go -C tools/devtool run . cli-accept --tier l0` | **40 passed / 0 failed / 0 skipped** |
 | `go -C tools/devtool run . cli-accept --tier full` | **57 passed / 43 failed / 0 skipped** |
 | `git-next-accept --tier network` | not run |
 | `verify-repo-contract` | 36 rules checked, 0 failed |
