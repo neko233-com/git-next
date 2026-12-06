@@ -68,7 +68,9 @@ function Invoke-Download([string]$url, [string]$dest) {
         $out.Write($buf, 0, $n)
         $done += $n
         if ($sw.ElapsedMilliseconds -gt 500) {
-            Write-Host ("`r  {0:N1} / {1:N1} MB  {2:N1} MB/s" -f ($done/1MB), ($total/1MB), ($done/1MB)/($sw.ElapsedMilliseconds/1000)) -NoNewline
+            $doneMB = [math]::Round($done/1MB, 1); $totalMB = [math]::Round($total/1MB, 1)
+            $speedMB = [math]::Round(($done/1MB)/($sw.ElapsedMilliseconds/1000), 1)
+            Write-Host "`r  $doneMB / $totalMB MB  $speedMB MB/s" -NoNewline
             $sw.Restart()
         }
     }
@@ -93,7 +95,9 @@ if ($Version -eq "latest") {
 Write-Host "git-next installer  version=$Version  asset=$Asset" -ForegroundColor Cyan
 
 if ($Uninstall) {
-    Start-Process msiexec -ArgumentList "/x", "`"$tmp`"" -Wait
+    Write-Host "uninstalling git-next (per-machine)..."
+    Start-Process msiexec -ArgumentList "/x", "{90002F74-0A7E-5DDF-B918-CCF824E3C959}", "/qn", "/norestart" -Wait
+    Write-Host "uninstalled." -ForegroundColor Green
     return
 }
 
