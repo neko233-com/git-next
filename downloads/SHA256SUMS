@@ -1,1 +1,6 @@
-640b51cead63bd3eccabdb8bdb8d0213793c4295e6dbc64609899d1e6b37bf36  git-next-1.0.5-windows-x64.zip
+be2b3f0809cb80d1881bb578db0873a86881d6b8ff116c47bc71517633ca006d  git-next-0.5.0-go-linux-arm64.tar.gz
+cd6e6fe8f9fca0745b6d9cb9782163d01dcd64a9e4811d8f07899ca31bc78032  git-next-0.5.0-go-linux-x64.tar.gz
+a67ce4e178c004ed8bb5e5a870e306f20b05e468ce041385c99aebd1a7cc790c  git-next-0.5.0-go-macos-arm64.tar.gz
+d3396844acb81d18ac866579da716b7f3135d2c69267bccb0e08850ba29caec3  git-next-0.5.0-go-macos-x64.tar.gz
+b9cb05c24d1a8393504bed5c37ae0617676f1a8c07db42165df28c164fbf970e  git-next-0.5.0-go-windows-x64.msi
+7b252696ec7564da6422c20732c97d2ee94b794751f6edf4d7961363e313e14e  git-next-0.5.0-go-windows-x64.receipt.json
