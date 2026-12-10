@@ -12,12 +12,13 @@ import (
 
 	git "github.com/go-git/go-git/v6"
 	"github.com/go-git/go-git/v6/plumbing"
+	formatcfg "github.com/go-git/go-git/v6/plumbing/format/config"
 	"github.com/go-git/go-git/v6/plumbing/object"
 	"github.com/neko233-com/git-next/internal/cli"
 )
 
 // Version is the product version reported by `version` and `doctor`.
-const Version = "0.4.0-go"
+const Version = "0.5.0-go"
 
 // exitError requests a specific process exit code without a fatal message.
 type exitError struct{ code int }
@@ -42,6 +43,11 @@ type Context struct {
 	WorkTree  string
 	Bare      bool
 	Overrides []string
+
+	format    formatcfg.ObjectFormat
+	formatSet bool
+	crlf      bool
+	crlfSet   bool
 }
 
 func NewContext(inv *cli.Invocation) (*Context, error) {
@@ -65,19 +71,13 @@ func hasBool(args []string, flag string) bool {
 	return false
 }
 
-// Open resolves the repository from the current directory or --git-dir.
+// Open resolves the repository from the current directory or --git-dir. The
+// object store and worktree use fastFS so go-git never pays go-billy's
+// per-syscall directory open on Windows.
 func (c *Context) Open() (*git.Repository, error) {
-	path := c.Dir
-	if c.GitDir != "" {
-		path = c.GitDir
-	}
-	repo, err := git.PlainOpenWithOptions(path, &git.PlainOpenOptions{DetectDotGit: c.GitDir == ""})
+	repo, gitDir, err := openRepository(c.Dir, c.GitDir, c.WorkTree, c.Bare)
 	if err != nil {
 		return nil, fmt.Errorf("not a git repository: %w", err)
-	}
-	gitDir, err := c.gitDirectory(repo)
-	if err != nil {
-		return nil, err
 	}
 	return openWithTolerantIndex(repo, gitDir)
 }

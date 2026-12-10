@@ -152,6 +152,17 @@ func verifyRepoContract(a *app, o options) error {
 	cliPacker := text("tools/devtool/packaging_cli_msi.go")
 	add("windows-msi-size-budget", strings.Contains(cliPacker, "cliMSIBudget") && strings.Contains(cliPacker, "checkCompiledCLIMSI"), "lean MSI is budgeted and re-read")
 	add("windows-msi-task", strings.Contains(text("Taskfile.yml"), "package:windows"), "single Windows packaging entry point")
+	fastAdd := text("internal/gitx/fastadd.go")
+	fastFS := text("internal/gitx/fastfs.go")
+	add("performance-staging-fast-path", strings.Contains(fastAdd, "func (p *addPlan) unchanged") &&
+		strings.Contains(fastAdd, "func (p *addPlan) createObject") &&
+		strings.Contains(fastFS, "func openRepository") &&
+		strings.Contains(fastFS, "os.MkdirAll(filepath.Dir(to)") &&
+		exists(a.path("openspec/specs/performance/spec.md")) &&
+		strings.Contains(text("AGENTS.md"), "openspec/specs/performance") &&
+		strings.Contains(text("Taskfile.yml"), "perf-demo") &&
+		strings.Contains(text("openspec/specs/performance/spec.md"), "perf-demo"),
+		"staging walks once, writes loose objects directly and keeps the documented budget")
 	_, msiInspect := commands["msi-inspect"]
 	_, msiLifecycle := commands["msi-lifecycle"]
 	add("msi-verification-tools", msiInspect && msiLifecycle, "MSI tables readable and full lifecycle exercised without installation side effects")

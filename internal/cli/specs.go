@@ -10,7 +10,7 @@ var Specs = map[string]Spec{
 	"eol":           {flags: mergeSpecs(defs(Bool, "apply"), defs(Bool, "json"))},
 	"lfs":           {flags: mergeSpecs(defs(Bool, "local"), defs(Bool, "skip-smudge"))},
 	"push":          {flags: mergeSpecs(defs(Bool, "set-upstream", "u"), defs(Bool, "dry-run", "n"), defs(Bool, "delete"), defs(Bool, "all"), defs(Bool, "tags"), defs(Bool, "force", "f"), defs(Value, "force-with-lease"), defs(Bool, "atomic"), defs(Bool, "porcelain"))},
-	"add":           {flags: mergeSpecs(defs(Bool, "all", "A"), defs(Bool, "renormalize"), defs(Bool, "force", "f"))},
+	"add":           {flags: mergeSpecs(defs(Bool, "all", "A"), defs(Bool, "update", "u"), defs(Bool, "renormalize"), defs(Bool, "force", "f"))},
 	"commit":        {flags: mergeSpecs(defs(Multi, "message", "m"), defs(Bool, "no-edit"), defs(Value, "cleanup"), defs(Bool, "all", "a"), defs(Bool, "allow-empty"), defs(Bool, "amend"), defs(Bool, "quiet", "q"))},
 	"switch":        {flags: mergeSpecs(defs(Value, "create", "c"), defs(Bool, "detach"), defs(Bool, "discard-changes"))},
 	"checkout":      {flags: mergeSpecs(defs(Value, "create", "b"), defs(Value, "create-force", "B"), defs(Bool, "detach"), defs(Bool, "force", "f"))},

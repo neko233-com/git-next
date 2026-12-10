@@ -107,6 +107,15 @@ tasks:
     cmds:
       - go -C tools/devtool run . cli-accept --tier full --json target/cli-accept-full.json
 
+  perf:demo:
+    desc: Generate a game-style fixture and time add/commit/status/diff
+    cmds:
+      - go -C tools/devtool run . perf-demo --size-mb 24
+
+  perf:compare:
+    desc: Same demo plus a system Git comparison (reference only, never a runtime dependency)
+    cmds:
+      - go -C tools/devtool run . perf-demo --size-mb 24 --reference
   docs:
     desc: Regenerate tracked HTML manuals
     cmds:

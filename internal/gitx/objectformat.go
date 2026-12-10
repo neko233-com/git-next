@@ -3,25 +3,45 @@ package gitx
 import (
 	"crypto/sha1"
 	"crypto/sha256"
+	"fmt"
 	"hash"
+	"sync"
 
 	git "github.com/go-git/go-git/v6"
 	"github.com/go-git/go-git/v6/plumbing"
 	formatcfg "github.com/go-git/go-git/v6/plumbing/format/config"
 )
 
+// Object format is immutable for a repository's lifetime, but each lookup used
+// to re-read .git/config. Diffing a large tree called it once per file, so the
+// answer is memoised per storer instance for the life of the process.
+var formatCache sync.Map
+
 func repoObjectFormat(repo *git.Repository) formatcfg.ObjectFormat {
 	if repo == nil {
 		return formatcfg.SHA1
 	}
-	cfg, err := repo.Config()
-	if err != nil || cfg == nil {
-		return formatcfg.SHA1
+	key := fmt.Sprintf("%p", repo.Storer)
+	if cached, ok := formatCache.Load(key); ok {
+		return cached.(formatcfg.ObjectFormat)
 	}
-	if cfg.Extensions.ObjectFormat == formatcfg.SHA256 {
-		return formatcfg.SHA256
+	format := formatcfg.SHA1
+	if cfg, err := repo.Config(); err == nil && cfg != nil && cfg.Extensions.ObjectFormat == formatcfg.SHA256 {
+		format = formatcfg.SHA256
 	}
-	return formatcfg.SHA1
+	formatCache.Store(key, format)
+	return format
+}
+
+// objectFormat returns the repository's object format, caching it on the
+// context so hot loops do not even pay for a map lookup.
+func (c *Context) objectFormat(repo *git.Repository) formatcfg.ObjectFormat {
+	if c.formatSet {
+		return c.format
+	}
+	c.format = repoObjectFormat(repo)
+	c.formatSet = true
+	return c.format
 }
 
 func repoHexSize(repo *git.Repository) int {

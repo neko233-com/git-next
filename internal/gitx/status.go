@@ -27,7 +27,7 @@ func (c *Context) checkIndexLock(repo *git.Repository) error {
 }
 
 func (c *Context) cmdAdd(p *cli.Parsed) error {
-	repo, wt, err := c.repoAndWorktree()
+	repo, _, err := c.repoAndWorktree()
 	if err != nil {
 		return err
 	}
@@ -35,18 +35,11 @@ func (c *Context) cmdAdd(p *cli.Parsed) error {
 		return err
 	}
 	paths := p.Positional()
-	if p.Has("all") || len(paths) == 0 {
-		if !p.Has("all") {
-			return fmt.Errorf("add requires paths or --all")
-		}
-		return wt.AddWithOptions(&git.AddOptions{All: true})
+	all, update := p.Has("all"), p.Has("update")
+	if len(paths) == 0 && !all && !update {
+		return fmt.Errorf("Nothing specified, nothing added.\nhint: Maybe you wanted to say 'git add .'?")
 	}
-	for _, path := range paths {
-		if err := wt.AddWithOptions(&git.AddOptions{Path: filepath.ToSlash(path)}); err != nil {
-			return err
-		}
-	}
-	return nil
+	return c.fastAdd(repo, all, update, p.Has("renormalize"), paths)
 }
 
 func stripspace(message string, dropComments bool) string {

@@ -50,7 +50,7 @@ go -C tools/devtool run . package-go --platform windows-x64
 <tr>
 <td>branch</td>
 <td>partial</td>
-<td>List, create; no <code>-d</code>, <code>-u</code>, <code>--show-current</code></td>
+<td>List, create/delete, <code>-a</code>, <code>--show-current</code>; no <code>-u</code></td>
 </tr>
 <tr>
 <td>tag</td>
@@ -70,7 +70,7 @@ go -C tools/devtool run . package-go --platform windows-x64
 <tr>
 <td>commit</td>
 <td>partial</td>
-<td><code>-m</code>, <code>--no-edit</code>, cleanup; no <code>-q</code>, <code>-a</code>, signing, <code>-S</code></td>
+<td><code>-m</code>, <code>--no-edit</code>, <code>-a</code>, <code>-q</code>, cleanup, summary line; no signing/<code>-S</code></td>
 </tr>
 <tr>
 <td>config</td>
@@ -80,7 +80,7 @@ go -C tools/devtool run . package-go --platform windows-x64
 <tr>
 <td>diff / show</td>
 <td>partial</td>
-<td>Read-command subset; no <code>--histogram</code></td>
+<td>Read-command subset incl. <code>--histogram</code> and <code>--diff-algorithm=myers|minimal|histogram</code> (patience refused)</td>
 </tr>
 <tr>
 <td>fetch</td>
@@ -90,7 +90,7 @@ go -C tools/devtool run . package-go --platform windows-x64
 <tr>
 <td>init</td>
 <td>partial</td>
-<td><code>main</code> default, <code>-b</code>, bare; no <code>-q</code></td>
+<td><code>main</code> default, <code>-b</code>, bare, <code>-q</code>; writes <code>core.longpaths=true</code></td>
 </tr>
 <tr>
 <td>log</td>
@@ -169,8 +169,8 @@ go -C tools/devtool run . package-go --platform windows-x64
 </tr>
 <tr>
 <td>grep</td>
-<td>planned</td>
-<td></td>
+<td>partial</td>
+<td>Worktree, <code>--cached</code> and tree-ish search; <code>-i -n -l -c -v -F -w -e</code>, pathspec; no context/<code>--untracked</code>/<code>--no-index</code> flags</td>
 </tr>
 <tr>
 <td>blame</td>
@@ -222,7 +222,7 @@ go -C tools/devtool run . package-go --platform windows-x64
 <tr>
 <td>rev-parse, cat-file, hash-object, ls-files, show-ref, ls-remote</td>
 <td>partial</td>
-<td>As documented in COMPATIBILITY; rev-parse has no <code>--abbrev-ref</code> / <code>--symbolic-full-name</code> / <code>@{u}</code> yet</td>
+<td>As documented in COMPATIBILITY; rev-parse covers <code>--abbrev-ref</code>, <code>--symbolic-full-name</code>, <code>@{u}</code>/<code>@{upstream}</code></td>
 </tr>
 <tr>
 <td>receive-pack / upload-pack server</td>

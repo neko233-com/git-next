@@ -1,0 +1,57 @@
+{
+  "fixture": {
+    "bulkCount": 7,
+    "bulkBytes": 2097152,
+    "mediumCount": 384,
+    "mediumBytes": 16384,
+    "smallCount": 2457,
+    "smallBytes": 1024,
+    "pointerCount": 2457,
+    "totalBytes": 24745472,
+    "totalFiles": 5306,
+    "generatedTime": "2026-12-10T14:18:26+08:00"
+  },
+  "gitNext": [
+    {
+      "operation": "init -q",
+      "tool": "git-next",
+      "millis": 198,
+      "exitCode": 0
+    },
+    {
+      "operation": "add -A",
+      "tool": "git-next",
+      "millis": 5983,
+      "exitCode": 0
+    },
+    {
+      "operation": "commit -q -m import game assets",
+      "tool": "git-next",
+      "millis": 2050,
+      "exitCode": 0
+    },
+    {
+      "operation": "status --short",
+      "tool": "git-next",
+      "millis": 313,
+      "exitCode": 0
+    },
+    {
+      "operation": "diff --stat HEAD",
+      "tool": "git-next",
+      "millis": 643,
+      "exitCode": 0
+    },
+    {
+      "operation": "log --oneline",
+      "tool": "git-next",
+      "millis": 72,
+      "exitCode": 0
+    }
+  ],
+  "machine": {
+    "date": "2026-12-10",
+    "os": "windows/amd64"
+  },
+  "reference": null
+}

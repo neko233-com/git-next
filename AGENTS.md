@@ -15,6 +15,7 @@ go -C tools/devtool run . cli-accept --tier full    # 100 例发布门禁（SHA-
 go -C tools/devtool run . verify-repo-contract      # 源码契约
 go -C tools/devtool run . check-runtime-defaults    # 默认值单源 + 真实二进制行为取证
 go -C tools/devtool run . check-locales             # 接口语言
+go -C tools/devtool run . perf-demo --size-mb 24 --reference   # 游戏仓库性能 demo
 go -C tools/devtool run . msi-lifecycle --package <msi> ... # MSI 安装/修复/升级/卸载生命周期
 ```
 
@@ -59,6 +60,20 @@ go -C tools/devtool run . msi-lifecycle --package <msi> ... # MSI 安装/修复/
 - `Taskfile.yml` 是日常开发唯一入口；`task verify` 聚合格式、vet、CGO=0 校验、测试、语言、契约、构建与 L0。
 - 接口语言 `locales/<code>.json` + `go:embed`；英语源语言，缺失回退英语，部分翻译合法；语言改动过
   `check-locales`；不翻译产品标识、命令与选项名、机器可读输出与用户数据。
+
+## 性能（openspec/specs/performance）
+
+- 用户仓库是游戏工程（大二进制 + 海量小文件 + 深目录 + LFS 指针），绝对耗时决定能否替换
+  Git。`git add -A` 曾是 270 秒、`git diff --stat` 34 秒，这类回归视为缺陷。
+- 仓库访问统一走 `fastFS`（`internal/gitx/fastfs.go`），禁止回退 go-billy `BoundOS`（每个
+  syscall 打开根目录句柄）；`Rename`/`TempFile` 必须自建父目录，go-git 的 dotgit 依赖该行为。
+- 暂存走 `internal/gitx/fastadd.go`：单次遍历、并行哈希与落盘、loose object 直接写最终路径、
+  index stat 快路（size/mode/mtime 全等 + 2 秒 racy 保护）。禁止回到
+  `Worktree.AddWithOptions`（Status 全量构造 + 每 blob temp+rename）。
+- 预算（`perf-demo` 24 MB / ~5.3k 文件，同机对比系统 Git）：`add -A` ≤ 60 s（Git 63–72 s）、
+  二次 `add -A` ≤ 3 s、`commit` ≤ 10 s（Git 67–103 s）、`diff --stat` ≤ 5 s。夹具上限 100 MB。
+- 报告只引用 `docs/benchmarks/` 的数字并写明机器、规模、日期；`perf-demo` 夹具必须确定性
+  （固定种子），不得依赖系统 Git 才能运行（`--reference` 仅用于对比）。
 
 ## Windows 安装包（openspec/specs/windows-packaging）
 

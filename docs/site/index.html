@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>git-next · git-next</title><style>body{font:16px/1.6 system-ui;max-width:1100px;margin:32px auto;padding:0 24px;color:#1f2328}nav{display:flex;gap:18px;flex-wrap:wrap;border-bottom:1px solid #d1d9e0;padding-bottom:16px}a{color:#0969da}pre{overflow:auto;padding:16px;background:#f6f8fa;border-radius:8px}table{border-collapse:collapse;display:block;overflow:auto}td,th{padding:8px;border:1px solid #d1d9e0}code{font-family:monospace;overflow-wrap:anywhere}h1,h2{line-height:1.3}</style><nav><a href="index.html">Overview</a><a href="git-guide.html">Git guide</a><a href="why-git-next.html">Why git-next</a><a href="production-readiness.html">Production readiness</a><a href="compatibility.html">Compatibility</a><a href="installation.html">Install</a><a href="building.html">Build</a><a href="performance.html">Performance</a><a href="acceptance.html">Acceptance</a><a href="git-next-acceptance.html">CLI acceptance</a><a href="read-commands.html">Read commands</a><a href="restoration.html">Restore and reset</a><a href="line-endings.html">LF policy</a><a href="language.html">Interface languages</a><a href="agents.html">Engineering workflow</a><a href="game-projects.html">Game projects</a><a href="test-coverage.html">Test coverage</a><a href="documentation-site.html">Documentation site</a><a href="defaults.html">Runtime defaults</a><a href="parity-roadmap.html">Parity roadmap</a><a href="go-tooling.html">Go tooling</a><a href="go-implementation.html">Go client implementation</a></nav><main><h1>git-next</h1>
-<p><strong>History reset (2026-12-06).</strong> All earlier tags and GitHub Releases (<code>v0.3.0</code>, <code>v1.0.0</code>, <code>v1.0.1</code>, <code>v1.0.3</code>, <code>v1.0.4</code>, <code>v1.0.5</code>) were removed. The Windows deliverable is now exactly one unsigned per-machine MSI built from the pure Go CLI:</p>
+<p><strong>History reset (2026-12-06).</strong> All earlier tags and GitHub Releases (<code>v0.1.0</code>, <code>v0.2.0</code>, <code>v0.3.0</code>, <code>v1.0.0</code>, <code>v1.0.1</code>, <code>v1.0.3</code>, <code>v1.0.4</code>, <code>v1.0.5</code>) were removed. The Windows deliverable is now exactly one unsigned per-machine MSI built from the pure Go CLI:</p>
 <ul>
 <li><code>git-next-0.4.0-go-windows-x64.msi</code> — about <strong>3.93 MiB</strong>, payload is only <code>git.exe</code> (11.5 MiB uncompressed).</li>
 <li>Installs to <code>Program Files\git-next\bin</code>, appends that directory to the machine <code>PATH</code>, writes only HKLM.</li>
@@ -13,6 +13,16 @@ go -C tools/devtool run . package-windows --binary target/release/git.exe `
   --wix &lt;wix.exe 5.0.2&gt; --output-dir target/release-assets
 </code></pre>
 <p><a href="../../README.zh-CN.md">简体中文</a> · <a href="git-guide.html">Git guide</a> · <a href="index.html">Manual</a> · <a href="why-git-next.html">Why git-next</a> · <a href="https://neko233-com.github.io/git-next/">Documentation site</a></p>
+<h2>One-click install</h2>
+<pre><code class="language-powershell">irm https://raw.githubusercontent.com/neko233-com/git-next/main/install.ps1 | iex   # Windows, elevates for per-machine install
+curl -fsSL https://raw.githubusercontent.com/neko233-com/git-next/main/install.sh | sh   # Linux/macOS
+</code></pre>
+<p>Both scripts resolve the latest release through the GitHub API, fall back to the release redirect and
+then to a pinned tag, benchmark every mirror (<code>direct</code>, <code>gh-proxy.com</code>, <code>ghfast.top</code>,
+<code>mirror.ghproxy.com</code>) with a ranged GET, download from the fastest one, compare the SHA-256 against the
+published <code>SHA256SUMS</code>, and only then install. <code>-Uninstall</code> / <code>--uninstall</code> enumerates the registered
+<code>git-next</code> product, so it keeps working across versions. Pin a release with <code>-Version vX.Y.Z</code> /
+<code>--version vX.Y.Z</code>; skip the install step with <code>-SkipInstall</code>.</p>
 <h2>Tooling and gates</h2>
 <p>Go 1.27.3 owns the client, acceptance runner, build, packaging, documentation, fixtures, benchmarks and release tooling, including the <code>git-p4</code> helper. <code>Taskfile.yml</code> is the local entry point; <code>task verify</code> aggregates formatting, vet, CGO=0/no-cgo guards, shuffled tests, locale and contract checks, the build and L0 acceptance.</p>
 <p>No Rust sources, Cargo files or vendored Rust crates are part of the product. No GitHub Actions are used for packaging or verification. Unconfigured text is LF.</p>

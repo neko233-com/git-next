@@ -11,6 +11,7 @@ git-next 是替换用户 Windows Git 的纯命令行 Git 客户端（Go 1.27 唯
 | `runtime-defaults` | 运行时默认值单源、长路径、行为实测 | `check-runtime-defaults`、`docs/DEFAULTS.md` |
 | `windows-packaging` | 单一 per-machine 未签名 MSI、一流安装体验、预算、卸载清理 | `package-windows` 自检、`msi-lifecycle`、回执 JSON |
 | `cli-parity` | Git 命令行为对齐（含 SHA-1/SHA-256 仓库） | `cli-accept --tier l0/full` |
+| `performance` | 大仓库/游戏工程热路径（fastFS、fastadd、stat 快路、diff 快照）与性能预算 | `perf-demo`、`fastadd_test.go`、`docs/benchmarks/` |
 | `release` | 打包、校验和、一键下载、GitHub Release | `task verify`、`install.ps1`/`install.sh` 测速下载 |
 
 ## 工作流
