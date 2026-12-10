@@ -23,7 +23,7 @@ go -C tools/devtool run . package-go --platform windows-x64
 
 | Command | Status | Notes |
 | --- | --- | --- |
-| add | partial | Root paths, `-A`, `--renormalize`; no magic pathspec / sparse |
+| add | partial | Root paths, `-A`, `-u`, `--renormalize`, pathspec subtree; no magic pathspec / sparse, `-p`, `-N` |
 | branch | partial | List, create/delete, `-a`, `--show-current`; no `-u` |
 | tag | partial | List, lightweight, annotated `-a -m`, `-d`, `-f` |
 | checkout / switch | partial | Clean ordinary-file worktrees; see COMPATIBILITY |
@@ -38,7 +38,7 @@ go -C tools/devtool run . package-go --platform windows-x64
 | pull | partial | `--ff-only` |
 | push | partial | Refspec/lease subset |
 | restore / reset | partial | Ordinary-file subset |
-| status | partial | Porcelain v1/v2 subsets |
+| status | partial | Porcelain v1/v2 subsets; untracked directories are listed file by file instead of being collapsed to `dir/` |
 | remote | partial | add, get-url, show |
 | lfs | partial | Pointer, batch HTTPS; not full locking |
 | rebase | partial | Linear `rebase --onto` only; no interactive continue/abort |

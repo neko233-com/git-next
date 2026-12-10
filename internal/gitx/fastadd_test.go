@@ -146,6 +146,38 @@ func TestFastAddPathspecLimitsScope(t *testing.T) {
 	}
 }
 
+// TestFastAddUpdateRefreshesTrackedOnly pins `git add -u`: tracked files are
+// restaged, deletions are staged, and an untracked file must stay untracked.
+func TestFastAddUpdateRefreshesTrackedOnly(t *testing.T) {
+	ctx, dir := newAddFixture(t)
+	writeFile(t, dir, "a.txt", []byte("one\n"))
+	writeFile(t, dir, "b.txt", []byte("two\n"))
+	if err := ctx.cmdAdd(parse(t, "add", []string{"-A"})); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.cmdCommit(parse(t, "commit", []string{"-m", "seed"})); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, dir, "a.txt", []byte("changed\n"))
+	writeFile(t, dir, "sub/new.txt", []byte("x\n"))
+	if err := os.Remove(filepath.Join(dir, "b.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.cmdAdd(parse(t, "add", []string{"-u"})); err != nil {
+		t.Fatal(err)
+	}
+	entries := indexEntries(t, ctx)
+	if _, ok := entries["sub/new.txt"]; ok {
+		t.Fatal("add -u staged an untracked file")
+	}
+	if _, ok := entries["b.txt"]; ok {
+		t.Fatal("add -u did not stage the deletion")
+	}
+	if got := blobContent(t, ctx, plumbing.NewHash(entries["a.txt"])); string(got) != "changed\n" {
+		t.Fatalf("add -u left stale content %q", got)
+	}
+}
+
 // TestFastAddRejectsEmptyInvocation keeps the Git-compatible error for a bare
 // `git add`, which would otherwise silently scan the whole tree.
 func TestFastAddRejectsEmptyInvocation(t *testing.T) {

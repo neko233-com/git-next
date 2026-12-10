@@ -18,7 +18,7 @@ import (
 )
 
 // Version is the product version reported by `version` and `doctor`.
-const Version = "0.5.0-go"
+const Version = "0.5.1-go"
 
 // exitError requests a specific process exit code without a fatal message.
 type exitError struct{ code int }

@@ -45,7 +45,7 @@ go -C tools/devtool run . package-go --platform windows-x64
 <tr>
 <td>add</td>
 <td>partial</td>
-<td>Root paths, <code>-A</code>, <code>--renormalize</code>; no magic pathspec / sparse</td>
+<td>Root paths, <code>-A</code>, <code>-u</code>, <code>--renormalize</code>, pathspec subtree; no magic pathspec / sparse, <code>-p</code>, <code>-N</code></td>
 </tr>
 <tr>
 <td>branch</td>
@@ -120,7 +120,7 @@ go -C tools/devtool run . package-go --platform windows-x64
 <tr>
 <td>status</td>
 <td>partial</td>
-<td>Porcelain v1/v2 subsets</td>
+<td>Porcelain v1/v2 subsets; untracked directories are listed file by file instead of being collapsed to <code>dir/</code></td>
 </tr>
 <tr>
 <td>remote</td>

@@ -127,6 +127,11 @@ func (c *Context) fastAdd(repo *git.Repository, all, update, force bool, paths [
 				jobs = append(jobs, plan.walkDir(rel, nil)...)
 				continue
 			}
+			if update {
+				if _, tracked := plan.entries[rel]; !tracked {
+					continue
+				}
+			}
 			if res, unchanged := plan.unchanged(rel, info); unchanged {
 				plan.kept = append(plan.kept, res)
 				continue
@@ -295,6 +300,13 @@ func (p *addPlan) walkDir(relDir string, inherited []gitignore.Pattern) []addJob
 		info, statErr := os.Lstat(filepath.Join(full, name))
 		if statErr != nil {
 			continue
+		}
+		// git add -u refreshes tracked paths only; a file the index has never
+		// seen stays untracked until a plain add or -A names it.
+		if p.updateOnly {
+			if _, tracked := p.entries[rel]; !tracked {
+				continue
+			}
 		}
 		if res, unchanged := p.unchanged(rel, info); unchanged {
 			p.kept = append(p.kept, res)
