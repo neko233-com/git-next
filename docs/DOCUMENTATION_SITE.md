@@ -21,12 +21,17 @@ one gate. `task docs:react:build` only builds. The app uses hash-based navigatio
 so deep links work on GitHub Pages without server rewrite rules. Its build output
 contains `index.html`, hashed assets and `.nojekyll`.
 
-The default landing page is the download center at `#/download`. It links to the
-existing GitHub Release assets and, when `task package:release` has been run, also
-publishes the locally built CGO-free Windows x64 preview archive under
-`/git-next/downloads/`. The preview package is explicitly labelled as not a new
-GitHub Release.
+The default landing page is the download center at `#/download`. It selects a
+platform using the browser's operating system and highlights a matching package
+when the architecture can be identified. Windows x64 links directly to the
+per-machine MSI. Apple Silicon, Intel Mac, Linux x64 and Linux ARM64 are also
+available in the platform tabs. Installer links and SHA256SUMS refer to the same
+release tag.
 
+The Git 教学 tab at `#/tutorial` covers a practice repository, the first commit,
+branches and fast-forward merges, a remote workflow, and unstaging. Lesson
+sections can be linked directly, for example `#/tutorial/branches`. The existing
+manual and role-based guides are available from 文档.
 Content lives in `github-docs/src/content.ts`. It is written in Simplified Chinese
 for non-technical readers, especially artists and operations staff: plain-language
 explanations, copyable commands, step-by-step checklists and frequently asked

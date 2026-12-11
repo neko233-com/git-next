@@ -1,67 +1,77 @@
 import { describe, expect, it } from "vitest";
 import {
-  allDownloads,
-  checksumDownloads,
-  gitNextDownloads,
-  previewDownloads,
-  terminalDownloads,
+  checksumsUrl,
+  detectPlatform,
+  downloads,
+  hintedArchitecture,
+  legacyArchitecture,
+  release,
 } from "./downloads";
 
 describe("下载中心资产", () => {
-  it("每个链接都是 GitHub 的 https 地址", () => {
-    expect(allDownloads.length).toBeGreaterThan(0);
-    for (const asset of allDownloads) {
-      expect(asset.href).toMatch(/^https:\/\//);
-      expect(asset.href).toContain("github.com/neko233-com/");
-      expect(asset.href).toContain("/releases/latest/download/");
-      expect(asset.href).not.toContain(" ");
+  it("当前发布提供一个系统级 Windows MSI 和四个 POSIX 压缩包", () => {
+    expect(downloads.windows.map((item) => item.filename)).toEqual([
+      "git-next-0.5.1-go-windows-x64.msi",
+    ]);
+    expect(downloads.macos.map((item) => item.arch)).toEqual(["arm64", "x64"]);
+    expect(downloads.linux.map((item) => item.arch)).toEqual(["x64", "arm64"]);
+    for (const asset of Object.values(downloads).flat()) {
+      expect(asset.href).toBe(
+        `https://github.com/neko233-com/git-next/releases/download/${release}/${asset.filename}`,
+      );
     }
+    expect(checksumsUrl).toContain(`/download/${release}/SHA256SUMS`);
+  });
+});
+
+describe("推荐平台和架构", () => {
+  it("普通 Windows UA 推荐 Windows x64 MSI", () => {
+    const browser = { userAgent: "Windows NT 10.0", platform: "Win32", maxTouchPoints: 0 };
+    expect(detectPlatform(browser)).toBe("windows");
+    expect(legacyArchitecture("windows", browser)).toBe("x64");
   });
 
-  it("资产 id 唯一", () => {
-    const ids = allDownloads.map((asset) => asset.id);
-    expect(new Set(ids).size).toBe(ids.length);
+  it("识别传统 Linux ARM64，并保留 macOS 与 Linux 的模糊架构", () => {
+    const browser = { userAgent: "Linux aarch64", platform: "Linux aarch64", maxTouchPoints: 0 };
+    expect(legacyArchitecture("linux", browser)).toBe("arm64");
+    expect(
+      legacyArchitecture("linux", {
+        ...browser,
+        userAgent: "Linux x86_64",
+        platform: "Linux x86_64",
+      }),
+    ).toBeUndefined();
+    expect(
+      legacyArchitecture("macos", {
+        ...browser,
+        userAgent: "Macintosh; Intel",
+        platform: "MacIntel",
+      }),
+    ).toBeUndefined();
+    expect(
+      detectPlatform({ userAgent: "Macintosh; Intel", platform: "MacIntel", maxTouchPoints: 5 }),
+    ).toBeUndefined();
   });
 
-  it("包含 5 个 git-next 平台与 2 个终端平台", () => {
-    expect(gitNextDownloads.map((asset) => asset.id)).toEqual([
-      "git-next-windows-x64",
-      "git-next-windows-arm64",
-      "git-next-macos-arm64",
-      "git-next-linux-x64",
-      "git-next-linux-arm64",
-    ]);
-    expect(terminalDownloads.map((asset) => asset.id)).toEqual([
-      "terminal-windows-x64",
-      "terminal-windows-arm64",
-      "terminal-source",
-      "terminal-install-bundle",
-    ]);
-    expect(terminalDownloads.filter((asset) => asset.kind === "archive")).toHaveLength(2);
-  });
-
-  it("直链的文件名与展示文案一致", () => {
-    for (const asset of allDownloads) {
-      expect(asset.href.endsWith(`/${asset.detail}`)).toBe(true);
-      expect(asset.label.trim().length).toBeGreaterThan(0);
-    }
-  });
-
-  it("两个 Release 都提供校验文件", () => {
-    expect(checksumDownloads.map((asset) => asset.id)).toEqual([
-      "git-next-checksums",
-      "terminal-checksums",
-    ]);
-  });
-
-  it("Go-only 预览包指向本站 downloads 目录并带校验文件", () => {
-    expect(previewDownloads.map((asset) => asset.id)).toEqual([
-      "go-preview-windows-x64",
-      "go-preview-checksums",
-    ]);
-    for (const asset of previewDownloads) {
-      expect(asset.href).toMatch(/^https:\/\/neko233-com\.github\.io\/git-next\/downloads\//);
-      expect(asset.href.endsWith(`/${asset.detail}`)).toBe(true);
-    }
+  it("使用高精度提示识别 Windows ARM64，并忽略拒绝结果", async () => {
+    const browser = { userAgent: "Windows NT 10.0", platform: "Win32", maxTouchPoints: 0 };
+    expect(
+      await hintedArchitecture({
+        ...browser,
+        userAgentData: {
+          getHighEntropyValues: async () => ({ architecture: "arm", bitness: "64" }),
+        },
+      }),
+    ).toBe("arm64");
+    expect(
+      await hintedArchitecture({
+        ...browser,
+        userAgentData: {
+          getHighEntropyValues: async () => {
+            throw new Error("denied");
+          },
+        },
+      }),
+    ).toBeUndefined();
   });
 });

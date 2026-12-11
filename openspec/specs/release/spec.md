@@ -29,3 +29,10 @@ Windows 发布物只有一个未签名 per-machine MSI（`task package:windows`�
 使用 Conventional Commits + `Assisted-by:` 尾注；禁止 force push、amend、squash 和自动 sign-off。
 禁止逐特性增量版本；完成完整需求范围并逐条验证后创建整合标签与包版本。同一时刻只保留一个当前
 Release：新整合版本发布后删除旧 tag 与旧 Release。Windows 只发布一个未签名 machine MSI。
+
+## Requirement: 网站平台选包与教学
+
+官网下载页根据浏览器提供的操作系统选中平台，并在架构可识别时突出显示对应包。
+Windows x64 默认入口指向系统级 MSI。识别到没有原生包的 Windows 架构时，明示可用包的范围。
+平台可以手动切换，安装包和 SHA256SUMS 必须来自同一正式发布。
+官网导航提供独立的 Git 教学入口，覆盖首次提交、分支、远端和恢复操作，并保留可复制命令及链接。

@@ -134,18 +134,86 @@ export const sections: Section[] = [
   {
     id: "download",
     group: "官网",
-    nav: "下载中心",
-    title: "熟悉的 Git，为游戏项目重新打造",
-    kicker: "官网 · 下载中心",
-    summary:
-      "git-next 是原生 Go 客户端与 git-terminal 的组合，CGO_ENABLED=0，不依赖 C 工具链；从安装到日常提交都按美术、运营也能上手的方式设计。",
+    nav: "下载",
+    title: "熟悉的 Git，新的客户端。",
+    kicker: "git-next",
+    summary: "一个用 Go 构建的独立 Git 命令行客户端，适用于 Windows、macOS 和 Linux。",
     keywords: ["下载", "安装包", "MSI", "tar.gz", "Windows", "macOS", "Linux", "官网"],
+    blocks: [{ kind: "heading", anchor: "platforms", text: "选择下载平台" }],
+  },
+  {
+    id: "tutorial",
+    group: "开始",
+    nav: "Git 教学",
+    title: "Git 教学",
+    kicker: "从零上手",
+    summary: "在一个空目录里完成首次提交，再练习分支、合并和远端协作。",
+    keywords: ["教学", "入门", "提交", "分支", "远端", "协作", "暂存"],
     blocks: [
-      { kind: "heading", anchor: "platforms", text: "下载安装包" },
-      { kind: "heading", anchor: "go-preview", text: "Go-only 预览包" },
-      { kind: "heading", anchor: "before-install", text: "安装前先看" },
-      { kind: "heading", anchor: "facts", text: "项目现状" },
-      { kind: "heading", anchor: "roles", text: "按角色开始" },
+      { kind: "heading", anchor: "setup", text: "创建练习仓库" },
+      {
+        kind: "steps",
+        items: [
+          { text: "打开终端，确认已经安装 Git。", command: "git --version" },
+          {
+            text: "在有写权限的位置新建练习目录，进入目录，并初始化 main 分支。",
+            command: "mkdir git-practice\ncd git-practice\ngit init -b main",
+          },
+          {
+            text: "替换为自己的姓名和邮箱，为这个练习仓库设置提交身份。",
+            command: 'git config user.name "Your Name"\ngit config user.email "you@example.com"',
+          },
+        ],
+      },
+      { kind: "heading", anchor: "first-commit", text: "完成第一次提交" },
+      {
+        kind: "paragraph",
+        text: "用编辑器创建 README.md，写入一行「# Git 练习」后保存。工作区是你编辑的文件，暂存区记录你选中准备提交的改动，提交则把暂存区保存为一条历史。",
+      },
+      {
+        kind: "code",
+        code: 'git status --short\ngit add README.md\ngit diff --staged\ngit commit -m "Add README"\ngit log --oneline -1',
+      },
+      {
+        kind: "paragraph",
+        text: "最后一行应列出新的提交及 Add README。再次检查状态时，已提交且未再修改的 README.md 不会出现在列表里。git-next 生成的 .editorconfig 和 .gitattributes 可能仍显示为未跟踪。",
+      },
+      { kind: "heading", anchor: "branches", text: "分支与合并" },
+      {
+        kind: "steps",
+        items: [
+          { text: "新建并切换到 docs/example 分支。", command: "git switch -c docs/example" },
+          {
+            text: "在 README.md 加一行并保存，再提交、切回 main、合并。",
+            command:
+              'git add README.md\ngit commit -m "Expand Git notes"\ngit switch main\ngit merge --ff-only docs/example\ngit log --oneline -2',
+            note: "只有练习分支向前提交，因此这次可以快进。真实协作中若无法快进，先检查分支历史，再按团队约定处理。",
+          },
+        ],
+      },
+      { kind: "heading", anchor: "remote", text: "克隆、拉取与推送" },
+      {
+        kind: "steps",
+        items: [
+          {
+            text: "在练习目录以外，用你有权限的团队仓库克隆地址替换示例 URL。",
+            command:
+              "git clone https://git.example.com/team/project.git project\ncd project\ngit pull --ff-only\ngit switch -c docs/my-update",
+          },
+          {
+            text: "修改并保存 README.md，提交后将分支推送到远端。",
+            command:
+              'git add README.md\ngit commit -m "Update README"\ngit push origin docs/my-update',
+            note: "origin 是克隆时默认保存的远端名称。推送后可在团队平台为该分支发起合并请求。",
+          },
+        ],
+      },
+      { kind: "heading", anchor: "inspect", text: "检查与取消暂存" },
+      {
+        kind: "paragraph",
+        text: "git diff 看未暂存的改动，git diff --staged 看即将提交的改动。误暂存文件时，取消暂存可以保留工作区里的编辑。",
+      },
+      { kind: "code", code: "git diff\ngit diff --staged\ngit restore --staged README.md" },
     ],
   },
   {
@@ -745,7 +813,7 @@ export const sections: Section[] = [
 
 export const navGroups: { name: string; ids: string[] }[] = [
   { name: "官网", ids: ["download"] },
-  { name: "开始", ids: ["home", "quickstart"] },
+  { name: "开始", ids: ["tutorial", "home", "quickstart"] },
   { name: "按角色", ids: ["artists", "ops"] },
   { name: "随手查", ids: ["cheatsheet", "faq", "language-help"] },
   { name: "了解边界", ids: ["limits"] },
